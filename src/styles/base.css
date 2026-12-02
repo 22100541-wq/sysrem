@@ -1,0 +1,40 @@
+body {
+  margin: 0;
+  background: #f5f7fa;
+  color: #202b3b;
+  font:
+    15px "Pretendard Variable",
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button,
+a,
+input,
+select,
+textarea {
+  outline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid #1f3a5f;
+}
+input[type="checkbox"] {
+  accent-color: #1f3a5f;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+progress {
+  accent-color: #1f3a5f;
+}

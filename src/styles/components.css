@@ -1,0 +1,62 @@
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.field {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #d3dbe6;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+}
+.field:read-only {
+  background: #f5f7fa;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.primary {
+  background: #1f3a5f;
+  color: #fff;
+}
+.primary:hover {
+  background: #152c49;
+}
+.secondary {
+  background: white;
+  border: 1px solid #d3dbe6;
+}
+.secondary:hover {
+  background: #edf2f8;
+}
+.panel {
+  background: white;
+  border: 1px solid #e3e8ef;
+  border-radius: 8px;
+}
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.signature {
+  touch-action: none;
+  background: white;
+  width: 100%;
+  height: 140px;
+}
+.pdf canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}

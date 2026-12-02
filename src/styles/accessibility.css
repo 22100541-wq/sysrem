@@ -1,0 +1,17 @@
+@media print {
+  .no-print,
+  header,
+  aside,
+  footer {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    animation: none !important;
+  }
+}
