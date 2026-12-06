@@ -1,4 +1,0 @@
-project_id = "handong-attendance"
-
-[functions.attendance-api]
-verify_jwt = false

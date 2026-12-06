@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#1F3A5F"/>
+<title>한동대학교 공인출석계 | 통합 개발판</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
+<script src="https://unpkg.com/lucide@0.577.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"/>
+<script>
+tailwind.config={theme:{extend:{colors:{brand:'#1F3A5F','brand-light':'#EDF2F8',ink:'#202B3B',muted:'#657184',paper:'#F5F7FA',line:'#E3E8EF'},fontFamily:{sans:['Pretendard Variable','sans-serif']}}}};
+window.__APP_CONFIG__={url:'',anon:''};
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+</script>
+<style data-weeai-img>
+img[data-img-query]:not([src]){visibility:hidden}
+img[data-img-pending]{background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.26) 37%,rgba(128,128,128,.14) 63%);background-size:400% 100%;animation:weeai-img-shimmer 1.4s ease infinite}
+img[data-img-fadein]{animation:weeai-img-fade .35s ease-out}
+@keyframes weeai-img-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@keyframes weeai-img-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){img[data-img-pending],img[data-img-fadein]{animation:none}}
+</style>
+<script data-edit-script="true" data-weeai-img>
+(function(){
+  if (window.__weeaiImg) return; window.__weeaiImg = 1;
+  var MAP = {};
+  var BRIDGE = false;
+  var asked = {};
+  function seed(q){ return String(q || 'fallback').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').slice(0, 32) || 'fallback'; }
+  function fallback(q, w, h){ return 'https://picsum.photos/seed/' + encodeURIComponent(seed(q)) + '/' + w + '/' + h; }
+  function box(img){
+    // 배치 크기(offset)를 먼저 — 모션 무대는 화면에 맞추려고 통째로 줄여 그려서 화면상 크기(rect)는 실제의 절반쯤이다
+    var r = img.getBoundingClientRect();
+    var w = img.offsetWidth || Math.round(r.width) || 600, h = img.offsetHeight || Math.round(r.height) || Math.round(w * 2 / 3);
+    return { w: Math.min(Math.max(w * 2, 400), 2000), h: Math.min(Math.max(h * 2, 300), 2000) };
+  }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 검색 응답을 기다리는 동안: 투명 임시 이미지 + 반짝임(깨진 아이콘·대체 문구가 보이지 않게)
+  function hold(img){
+    if (img.getAttribute('data-img-pending')) return;
+    img.setAttribute('data-img-pending', '1');
+    if (!img.getAttribute('src')) img.setAttribute('src', BLANK);
+  }
+  // 진짜 사진이 다 받아지면 반짝임을 끄고 살짝 나타나게 한다
+  function settle(img){
+    img.removeAttribute('data-img-pending');
+    img.setAttribute('data-img-fadein', '1');
+  }
+  function apply(img, hit){
+    if (!hit || !hit.url) return;
+    hold(img);
+    img.addEventListener('load', function onLoad(){ if (img.getAttribute('src') === BLANK) return; img.removeEventListener('load', onLoad); settle(img); });
+    img.setAttribute('src', hit.url);
+    img.setAttribute('data-img-resolved', '1');
+    if (hit.author && !img.getAttribute('title')) img.setAttribute('title', 'Photo: ' + hit.author + (hit.provider ? ' / ' + hit.provider : ''));
+    if (hit.link) img.setAttribute('data-img-credit', hit.link);
+  }
+  function scan(){
+    var imgs = document.querySelectorAll('img[data-img-query]:not([data-img-resolved])');
+    var ask = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var q = (img.getAttribute('data-img-query') || '').trim();
+      if (!q) continue;
+      if (MAP[q]) { apply(img, MAP[q]); continue; }
+      hold(img);
+      var b = box(img);
+      if (!BRIDGE) { apply(img, { url: fallback(q, b.w, b.h) }); continue; }
+      if (!asked[q]) { asked[q] = 1; ask.push({ q: q, w: b.w, h: b.h }); }
+    }
+    if (ask.length) parent.postMessage({ type: 'weeai-img-query', items: ask }, '*');
+  }
+  var timer = null;
+  function later(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 60); }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.type !== 'weeai-img-result' || !d.map) return;
+    for (var k in d.map) MAP[k] = d.map[k];
+    scan();
+  });
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG' || el.getAttribute('data-img-fallback')) return;
+    el.setAttribute('data-img-fallback', '1');
+    el.removeAttribute('data-img-pending');
+    var b = box(el);
+    el.setAttribute('src', fallback(el.getAttribute('data-img-query') || el.getAttribute('alt') || el.getAttribute('src'), b.w, b.h));
+  }, true);
+  function start(){
+    scan();
+    new MutationObserver(later).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-img-query'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/plain" data-file="package.json">
+{
+ "name":"handong-attendance","version":"3.2.0","private":true,"type":"module",
+ "scripts":{"dev":"vite","build":"vite build","preview":"vite preview","test":"vitest run"},
+ "dependencies":{"react":"18.3.1","react-dom":"18.3.1","lucide-react":"0.577.0"},
+ "devDependencies":{"@vitejs/plugin-react":"4.4.1","vite":"6.3.5","tailwindcss":"3.4.17","postcss":"8.5.3","autoprefixer":"10.4.21","vitest":"3.1.3","vite-plugin-pwa":"1.0.0"}
+}
+</script>
+<script type="text/plain" data-file=".env.example">
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+</script>
+<script type="text/plain" data-file=".gitignore">
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+</script>
+<script type="text/plain" data-file="vite.config.js">
+import {defineConfig} from 'vite';
+import react from '@vitejs/plugin-react';
+import {VitePWA} from 'vite-plugin-pwa';
+export default defineConfig({
+ plugins:[react(),VitePWA({registerType:'prompt',manifest:{
+ name:'한동대학교 공인출석계 개발판',short_name:'공인출석계',lang:'ko',display:'standalone',
+ start_url:'/',theme_color:'#1F3A5F',background_color:'#F5F7FA',
+ icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]
+ },workbox:{globPatterns:['**/*.{html,js,css,png}'],runtimeCaching:[]}})],
+ server:{host:'0.0.0.0'}
+});
+</script>
+<script type="text/plain" data-file="tailwind.config.js">
+export default {
+ content:['./index.html','./src/**/*.{js,jsx}'],
+ theme:{extend:{
+ colors:{brand:'#1F3A5F','brand-light':'#EDF2F8',ink:'#202B3B',muted:'#657184',paper:'#F5F7FA',line:'#E3E8EF'},
+ fontFamily:{sans:['Pretendard Variable','sans-serif']}
+ }}
+};
+</script>
+<script type="text/plain" data-file="postcss.config.js">
+export default {plugins:{tailwindcss:{},autoprefixer:{}}};
+</script>
+<script type="text/plain" data-file="src/styles/index.css">
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+*{box-sizing:border-box}
+body{margin:0;background:#F5F7FA;color:#202B3B;font:14px 'Pretendard Variable',sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:2px solid #1F3A5F;outline-offset:3px}
+input[type=checkbox]{accent-color:#1F3A5F}
+.field{width:100%;min-width:0;border:1px solid #CDD6E2;border-radius:6px;background:white;padding:10px 12px;font-size:14px}
+input[readonly]{background:#F5F7FA}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:600}
+.primary{color:white;background:#1F3A5F}
+.primary:hover{background:#152C49}
+.secondary{background:white;border:1px solid #CDD6E2}
+.secondary:hover{background:#EDF2F8}
+.panel{background:white;border:1px solid #E3E8EF;border-radius:8px}
+.label{display:block;font-size:12px;font-weight:600;margin-bottom:7px}
+.signature{touch-action:none;width:100%;height:150px;background:white}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.pdf-page canvas{display:block;width:100%;height:auto}
+progress{accent-color:#1F3A5F}
+@media print{.no-print,aside,header,footer{display:none!important}body{background:white}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</script>
+<script type="text/plain" data-file="src/main.jsx">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import './styles/index.css';
+window.__APP_CONFIG__={url:import.meta.env.VITE_SUPABASE_URL||'',anon:import.meta.env.VITE_SUPABASE_ANON_KEY||''};
+import('./App.jsx').then(({default:App})=>createRoot(document.getElementById('root')).render(<App/>));
+</script>
+
+<script type="text/plain" data-file="src/lib/domain.js">
+export const uid=()=>crypto.randomUUID();
+export const now=()=>new Date().toISOString();
+export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+export const RC=['장기려 RC','토레이 RC','카이퍼 RC','손양원 RC','열송학사 RC','카마이클 RC','로뎀 RC','RC 미소속'];
+export const REASONS=[
+ ['1','직계가족의 사망 및 이와 동등한 사고'],
+ ['2','학생의 질병 또는 부상으로 인한 입원 및 통원치료'],
+ ['3','병역판정검사, 예비군 훈련 등 병역의무'],
+ ['4','군제대 복학 시 개강 후 4주이내 복학자'],
+ ['5','교육실습, 현장실습, 국내외 학술대회 또는 회의참가 등의 교육활동'],
+ ['6','정부, 지방자치단체, 공공기관 및 산하 기관 공식 요청 및 행사 참가'],
+ ['7','국제회합 및 이에 준하는 학생활동'],
+ ['8','졸업예정자로서 국가, 기업체의 채용 또는 대학원 진학 시험에 응시하는 사유'],
+ ['9','졸업예정자(7학기 이상 등록자)의 조기취업 등으로 인한 사유'],
+ ['0','기타 총장이 허가하는 경우']
+].map(([code,description])=>({code,description}));
+export const SETTINGS={reasons:REASONS,rcOptions:RC,templateVersion:'학생프로젝트-3.2',allowAutoPdf:false};
+export const isProfessor=r=>r==='team'||r==='professor';
+export const roleName=r=>r==='student'?'학생':r==='admin'?'관리자':'교수님';
+export const fmt=v=>v?new Intl.DateTimeFormat('ko-KR').format(new Date(v.length===10?v+'T12:00:00':v)):'미등록';
+export function state(r){
+ if(r.withdrawn)return '신청 취소';
+ if(r.teamReview.status==='반려'||r.reviews.some(v=>v.status==='반려'))return '반려';
+ if(r.teamReview.status==='보완 요청'||r.reviews.some(v=>v.status==='보완 요청'))return '보완 요청';
+ if(r.teamReview.status!=='승인 완료')return '팀교수 검토 중';
+ return r.reviews.length&&r.reviews.every(v=>['확인 완료','승인 완료'].includes(v.status))?'최종 확인 완료':'수업별 확인 중';
+}
+export const editable=r=>!r.withdrawn&&(r.teamReview.status==='검토 중'||state(r)==='보완 요청');
+export const visible=(r,role,id)=>role==='admin'||role==='student'&&r.studentId===id||role==='team'&&r.teamReview.professorId===id||role==='professor'&&r.teamReview.status==='승인 완료'&&r.reviews.some(v=>v.professorId===id);
+export function validDate(v){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;
+ const d=new Date(v+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v;
+}
+export function validateEnrollment(f,rcOptions){
+ if(!/^\d{6,12}$/.test(String(f.studentNumber||'')))throw Error('학번은 숫자 6~12자리로 입력하세요.');
+ if(!String(f.department||'').trim()||String(f.department).length>120)throw Error('소속 학부를 입력하세요.');
+ if(!Number.isInteger(Number(f.enrolledSemesters))||Number(f.enrolledSemesters)<1||Number(f.enrolledSemesters)>10)throw Error('등록 학기 수는 1~10 중 선택하세요.');
+ if(!rcOptions.includes(f.rc))throw Error('RC를 선택하세요.');
+}
+export function validateProfile(f,db){
+ validateEnrollment(f,db.settings.rcOptions);
+ if(!f.name?.trim()||f.name.length>80)throw Error('이름을 입력하세요.');
+ for(const k of ['firstMajorId','secondMajorId']){
+  if(!['undecided','none'].includes(f[k])&&!db.majors.some(m=>m.id===f[k]&&m.isActive!==false))throw Error('등록된 세부 전공을 선택하세요.');
+ }
+ if(!['undecided','none'].includes(f.firstMajorId)&&f.firstMajorId===f.secondMajorId)throw Error('1전공과 2전공은 중복될 수 없습니다.');
+ if(f.teamId&&!db.professors.some(p=>p.id===f.teamId&&p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성'))throw Error('선택한 RC의 활성 팀교수를 선택하세요.');
+}
+export function safeProfile(f,majors){
+ const n=id=>id==='none'?'해당 없음':id==='undecided'?'전공 미정':majors.find(m=>m.id===id)?.name||'';
+ return {name:f.name.trim(),studentNumber:String(f.studentNumber),department:f.department.trim(),
+ majorDepartment:f.department.trim(),rc:f.rc,enrolledSemesters:Number(f.enrolledSemesters),year:String(f.year||''),
+ firstMajorId:f.firstMajorId,secondMajorId:f.secondMajorId,major1:n(f.firstMajorId),major2:n(f.secondMajorId),teamId:f.teamId||''};
+}
+export const courseKey=c=>[c.year,c.semester,String(c.code).trim().toUpperCase(),String(c.section).trim()].join('|');
+export function validateCourse(c){
+ for(const k of ['year','semester','category','department','name','englishName','code','section','credits','room'])if(!String(c[k]??'').trim())throw Error('강의 필수 정보를 입력하세요.');
+ if(!/^\d{4}$/.test(String(c.year))||Number(c.year)<2000||Number(c.year)>2100)throw Error('학년도를 확인하세요.');
+ if(!['교양','전공'].includes(c.category)||!['1학기','여름학기','2학기','겨울학기'].includes(c.semester))throw Error('강의 구분과 학기를 확인하세요.');
+ if(!Number.isFinite(Number(c.credits))||Number(c.credits)<0||Number(c.credits)>30)throw Error('학점을 확인하세요.');
+ if(!c.times?.length||c.times.some(t=>!['월','화','수','목','금','토','일'].includes(t.day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.end)||t.start>=t.end))throw Error('수업 시작·종료 시간을 확인하세요.');
+}
+export function validateRequest(f,s,db){
+ if(!s.profileCompleted)throw Error('내 정보에서 학생 기본 정보를 완료하세요.');
+ if(!db.settings.reasons.some(v=>v.code===f.reasonCode))throw Error('사유를 선택하세요.');
+ if(!f.note?.trim()||f.note.length>3000)throw Error('구체적 사유는 1~3,000자입니다.');
+ if(!validDate(f.start)||!validDate(f.end)||f.start>f.end)throw Error('시작·종료 날짜를 확인하세요.');
+ if(!db.professors.some(p=>p.id===f.teamId&&p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성'))throw Error('담당 팀교수를 선택하세요.');
+ if(!f.classes?.length||f.classes.length>30)throw Error('수업은 1~30개 선택하세요.');
+ const seen=new Set();
+ for(const row of f.classes){
+  const c=db.courses.find(c=>c.id===row.courseId&&c.isActive!==false);
+  if(!c||!['공식 데이터 등록 완료','등록 승인 완료','교수님 직접 등록'].includes(c.registrationStatus)||String(c.year)!==String(f.year)||c.semester!==f.semester)throw Error('해당 학기의 유효한 과목과 분반을 선택하세요.');
+  if(seen.has(c.id))throw Error('동일 분반은 중복 신청할 수 없습니다.');seen.add(c.id);
+  const ds=String(row.dates).split(',').map(v=>v.trim()).filter(Boolean);
+  if(!ds.length||ds.some(d=>!validDate(d)||d<f.start||d>f.end))throw Error('수업별 결석 날짜는 공인출석 기간 안이어야 합니다.');
+ }
+ if(!f.manual)throw Error('공인출석계 PDF를 첨부하세요.');
+ if(!f.evidence?.length||f.evidence.length>10)throw Error('증빙자료는 1~10개 첨부하세요.');
+}
+export function buildRequest(f,s,db,old){
+ const reason=db.settings.reasons.find(v=>v.code===f.reasonCode);
+ const snapshot=old?(({history,...rest})=>rest)(old):null;
+ return {
+ id:old?.id||uid(),revision:(old?.revision||0)+1,studentId:s.id,studentName:s.name,studentSnapshot:structuredClone(s),
+ year:String(f.year),semester:f.semester,rc:f.rc,reasonCode:reason.code,reasonDescription:reason.description,
+ reasonSnapshot:structuredClone(db.settings.reasons),note:f.note.trim(),reason:f.note.trim().slice(0,100),
+ start:f.start,end:f.end,submitted:today(),updatedAt:now(),manual:f.manual,evidence:f.evidence,
+ templateVersion:SETTINGS.templateVersion,teamName:db.professors.find(p=>p.id===f.teamId)?.name,
+ teamReview:{professorId:f.teamId,status:'검토 중',feedback:''},artifacts:{},withdrawn:false,
+ reviews:f.classes.map(row=>{const c=db.courses.find(c=>c.id===row.courseId);return {...c,courseId:c.id,courseName:c.name,dates:row.dates.split(',').map(v=>v.trim()).filter(Boolean),status:'전달 대기',feedback:''};}),
+ history:old?[snapshot,...(old.history||[])]:[]
+ };
+}
+export function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
+export function csv(rows,name){
+ const cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ download(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),name);
+}
+</script>
+
+<script type="text/plain" data-file="src/data/demo.js">
+import {SETTINGS} from '../lib/domain.js';
+export function initial(){return {
+ version:8,settings:structuredClone(SETTINGS),
+ students:[{id:'demo-student',name:'김민준',studentNumber:'22601432',email:'',roles:['student'],rc:'카이퍼 RC',department:'전공 미정',majorDepartment:'전공 미정',enrolledSemesters:4,year:'2',firstMajorId:'undecided',secondMajorId:'none',major1:'전공 미정',major2:'해당 없음',teamId:'demo-prof-3',profileCompleted:true,accountStatus:'활성',demo:true}],
+ professors:[
+ {id:'demo-prof-1',name:'이서연',email:'',rc:'카이퍼 RC',department:'시연 학부',roles:['professor'],accountStatus:'활성',demo:true},
+ {id:'demo-prof-2',name:'박지훈',email:'',rc:'카이퍼 RC',department:'시연 학부',roles:['professor'],accountStatus:'활성',demo:true},
+ {id:'demo-prof-3',name:'정수빈',email:'',rc:'카이퍼 RC',department:'시연 학부',roles:['team','professor'],accountStatus:'활성',demo:true},
+ {id:'TEST-PROF-001',name:'이예찬',email:'22100541@handong.ac.kr',rc:'로뎀 RC',department:'테스트 전용',roles:['team','professor'],accountStatus:'활성',demo:true,test:true}
+ ],courses:[],requests:[],mails:[],logs:[],archives:{},rc:[],majors:[],registrations:[],profileChanges:[]
+};}
+export const demoCourses=[
+ {id:'demo-stat',code:'시연-통계',name:'기초통계학',englishName:'Introductory Statistics',category:'교양',department:'교양',categoryName:'기초교육',major:'해당 없음',section:'01',professorId:'demo-prof-3',year:'2026',semester:'2학기',credits:'3',room:'시연 강의실',times:[{day:'화',start:'10:00',end:'11:15'}],registrationStatus:'교수님 직접 등록',isActive:true,isTest:true},
+ {id:'demo-sw',code:'시연-소프트웨어',name:'소프트웨어 입문',englishName:'Introduction to Software',category:'전공',department:'시연 학부',categoryName:'전공기초',major:'시연 전공',section:'01',professorId:'demo-prof-2',year:'2026',semester:'2학기',credits:'3',room:'시연 강의실',times:[{day:'수',start:'13:00',end:'14:15'}],registrationStatus:'교수님 직접 등록',isActive:true,isTest:true}
+];
+</script>
+
+<script type="text/plain" data-file="src/services/files.js">
+export async function fileStore(action,key,value){
+ const db=await new Promise((resolve,reject)=>{
+ const q=indexedDB.open('handong-attendance-evidence-v1',1);
+ q.onupgradeneeded=()=>q.result.createObjectStore('files');
+ q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(Error('파일 저장소를 열지 못했습니다.'));
+ });
+ return new Promise((resolve,reject)=>{
+ const tx=db.transaction('files',action==='get'?'readonly':'readwrite'),s=tx.objectStore('files');
+ const q=action==='get'?s.get(key):action==='clear'?s.clear():action==='delete'?s.delete(key):s.put(value,key);
+ let result;q.onsuccess=()=>result=q.result;
+ tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=tx.onabort=()=>{db.close();reject(Error('파일 저장 작업 실패'));};
+ });
+}
+export async function inspect(file,pdfOnly=false){
+ if(!file||file.size<=0||file.size>10485760)throw Error('파일은 0바이트보다 크고 10MB 이하여야 합니다.');
+ if(!(pdfOnly?/\.pdf$/i:/\.(pdf|jpe?g|png)$/i).test(file.name))throw Error('허용된 파일 확장자를 확인하세요.');
+ const a=new Uint8Array(await file.slice(0,8).arrayBuffer());
+ const pdf=a[0]===37&&a[1]===80&&a[2]===68&&a[3]===70,png=a[0]===137&&a[1]===80&&a[2]===78&&a[3]===71,jpg=a[0]===255&&a[1]===216&&a[2]===255;
+ if(pdfOnly?!pdf:!pdf&&!png&&!jpg)throw Error('파일의 실제 형식을 확인하세요.');
+ return pdf?'application/pdf':png?'image/png':'image/jpeg';
+}
+</script>
+
+<script type="text/plain" data-file="src/services/pdf.js">
+let fontTask;
+async function fontData(){
+ if(!fontTask)fontTask=fetch('https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/nanumgothic/NanumGothic-Regular.ttf').then(r=>{if(!r.ok)throw Error('한글 글꼴을 불러오지 못했습니다.');return r.arrayBuffer();}).catch(e=>{fontTask=null;throw e;});
+ return fontTask;
+}
+export async function digest(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');}
+export async function prepareDocument(r,manual,runtime=globalThis){
+ const {PDFDocument,rgb}=runtime.PDFLib,doc=await PDFDocument.load(manual);
+ if(doc.getPageCount()>20)throw Error('공인출석계 PDF는 20쪽 이하로 첨부하세요.');
+ doc.registerFontkit(runtime.fontkit);const font=await doc.embedFont(await fontData(),{subset:true});
+ let page,y;const text=(s,x,py,size=10)=>page.drawText(String(s||''),{x,y:py,size,font,color:rgb(0,0,0)});
+ const fresh=()=>{page=doc.addPage([595.28,841.89]);y=720;text('공인출석계 제출·서명 확인서',135,775,19);text('학생 프로젝트 부속 문서 · 학교 공식 발급·결재 문서 아님',110,749,9);};
+ const para=s=>{for(const line of String(s).split('\n')){let row='';for(const ch of line){if(row&&font.widthOfTextAtSize(row+ch,10)>480){if(y<100)fresh();text(row,55,y);y-=18;row='';}row+=ch;}if(y<100)fresh();text(row,55,y);y-=20;}};
+ fresh();const s=r.studentSnapshot;
+ para(`신청번호: ${r.id} / ${r.revision}차`);
+ para(`학생: ${s.name} / 학번: ${s.studentNumber}`);
+ para(`학부: ${s.department||s.majorDepartment} / 등록 학기: ${s.enrolledSemesters?s.enrolledSemesters+'학기째':'기존 내역 · 미등록'}`);
+ para(`RC: ${s.rc} / 1전공: ${s.major1||'전공 미정'} / 2전공: ${s.major2||'해당 없음'}`);
+ para(`기간: ${r.start} ~ ${r.end}`);
+ para(`제${r.reasonCode}호: ${r.reasonDescription}`);
+ para(`구체적 사유: ${r.note}`);
+ para('학생이 첨부한 공인출석계 원문은 앞쪽에 보존되어 있습니다.');
+ para('첨부: 증빙자료 별도 보관');
+ if(r.reasonCode==='9')para('조기취업인 경우 재직증명서, 건강보험자격득실확인서(직장가입자) 첨부');
+ if(y<260)fresh();
+ para(`신청 날짜: ${r.submitted}`);para(`신청 학생: ${s.name} · 학생 서명 불필요`);
+ const target={pageIndex:doc.getPageCount()-1,x:55,y:y-120,w:480,h:90};
+ page.drawRectangle({x:target.x,y:target.y,width:target.w,height:target.h,borderWidth:.8,borderColor:rgb(0,0,0)});
+ text('팀교수 별도 서명란',65,target.y+68,11);text(r.teamName||'담당 팀교수',65,target.y+42);
+ text('담당·팀장·처장의 결재 권한을 대체하지 않습니다.',65,target.y+12,8);
+ text(`${r.id} / ${r.revision}차`,55,30,8);
+ const bytes=await doc.save();return {bytes,target,hash:await digest(bytes)};
+}
+export async function signDocument(original,t,signature,name,at,runtime=globalThis){
+ if(!/^data:image\/png;base64,/.test(signature||''))throw Error('팀교수의 직접 서명이 필요합니다.');
+ const {PDFDocument,rgb}=runtime.PDFLib,doc=await PDFDocument.load(original);
+ doc.registerFontkit(runtime.fontkit);const font=await doc.embedFont(await fontData(),{subset:true});
+ const page=doc.getPages()[t.pageIndex];
+ if(!page||t.x<0||t.y<0||t.w<440||t.h<80||t.x+t.w>page.getWidth()||t.y+t.h>page.getHeight())throw Error('서명 위치가 유효하지 않습니다.');
+ const img=await doc.embedPng(signature),fit=img.scaleToFit(140,43);
+ page.drawImage(img,{x:t.x+285,y:t.y+30,width:fit.width,height:fit.height});
+ page.drawText(`${name} / ${new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul'}).format(new Date(at))}`,{x:t.x+260,y:t.y+12,size:8,font,color:rgb(0,0,0)});
+ const bytes=await doc.save();return {bytes,hash:await digest(bytes)};
+}
+</script>
+
+<script type="text/plain" data-file="src/services/api.js">
+const config=window.__APP_CONFIG__||{};
+export const live=Boolean(config.url&&config.anon);
+export const client=live?window.supabase.createClient(config.url,config.anon):null;
+export async function api(action,args={}){
+ if(!live)throw Error('실제 이메일 인증은 서버 연결 후 사용할 수 있습니다. 아래 로컬 시연으로 화면을 확인하세요.');
+ const {data:{session}}=await client.auth.getSession();
+ const r=await fetch(config.url+'/functions/v1/attendance-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:config.anon,Authorization:'Bearer '+(session?.access_token||config.anon)},body:JSON.stringify({action,args})});
+ let d;try{d=await r.json();}catch{throw Error('서버 응답을 읽지 못했습니다.');}
+ if(!r.ok||d.error)throw Error(d.error||'처리 실패');return d;
+}
+</script>
+
+<script type="text/plain" data-file="src/services/local.js">
+import {initial,demoCourses} from '../data/demo.js';
+import {SETTINGS,uid,now,validateEnrollment,validateProfile,safeProfile,validateCourse,courseKey,validateRequest,buildRequest,state,editable,visible} from '../lib/domain.js';
+import {fileStore} from './files.js';
+import {prepareDocument,signDocument,digest} from './pdf.js';
+export const KEY='handong-attendance-local-v4';
+export function load(){
+ const raw=localStorage.getItem(KEY),d=raw?JSON.parse(raw):initial(),seed=initial();
+ for(const k of ['students','professors','courses','requests','mails','logs','rc','majors','registrations','profileChanges'])d[k]=d[k]||seed[k];
+ d.settings={...SETTINGS,...d.settings,templateVersion:SETTINGS.templateVersion,allowAutoPdf:false};d.archives=d.archives||{};
+ d.students=d.students.map(s=>({...s,department:s.department||s.majorDepartment||'',enrolledSemesters:s.enrolledSemesters||'',firstMajorId:s.firstMajorId||'undecided',secondMajorId:s.secondMajorId||'none',profileCompleted:s.profileCompleted??Boolean(s.studentNumber),accountStatus:s.accountStatus||'활성'}));
+ d.professors=d.professors.map(p=>({...p,accountStatus:p.accountStatus||'활성'}));
+ return d;
+}
+export function courses(d){
+ const m=new Map(demoCourses.map(c=>[c.id,c]));d.courses.forEach(c=>m.set(c.id,c));return [...m.values()].filter(c=>!c.deleted);
+}
+function notify(d,r,target,kind){
+ if(d.mails.some(m=>m.requestId===r?.id&&m.revision===r?.revision&&m.target===target&&m.kind===kind))return;
+ d.mails.unshift({id:uid(),at:now(),requestId:r?.id,revision:r?.revision||0,target,kind,status:'내부 알림 · 이메일 미발송'});
+}
+export async function action(name,a,actor){
+ const d=load(),admin=actor.role==='admin',r=d.requests.find(v=>v.id===a.id);
+ const requireRole=role=>{if(!admin&&!actor.roles?.includes(role))throw Error('필요한 권한이 없습니다.');};
+ if(name==='profile'){
+  requireRole('student');validateProfile(a,{...d,professors:d.professors});
+  const s=d.students.find(s=>s.id===actor.id);
+  if(s.profileCompleted&&s.studentNumber!==a.studentNumber)throw Error('학번은 아래 관리자 변경 요청을 이용하세요.');
+  if(d.students.some(s=>s.id!==actor.id&&s.studentNumber===a.studentNumber))throw Error('중복 학번입니다.');
+  Object.assign(s,safeProfile(a,d.majors),{profileCompleted:true,profileCompletedAt:s.profileCompletedAt||now(),updatedAt:now()});
+ }else if(name==='studentNumberRequest'){
+  requireRole('student');if(!/^\d{6,12}$/.test(a.studentNumber))throw Error('학번을 확인하세요.');
+  d.profileChanges.unshift({id:uid(),userId:actor.id,name:actor.name,studentNumber:a.studentNumber,status:'검증 대기',at:now()});
+ }else if(name==='profileDecision'){
+  requireRole('admin');const c=d.profileChanges.find(c=>c.id===a.id&&c.status==='검증 대기');if(!c)throw Error('대기 중인 요청이 아닙니다.');
+  if(a.approve){if(d.students.some(s=>s.id!==c.userId&&s.studentNumber===c.studentNumber))throw Error('중복 학번입니다.');d.students.find(s=>s.id===c.userId).studentNumber=c.studentNumber;}
+  c.status=a.approve?'승인 완료':'반려';
+ }else if(name==='courseSave'){
+  requireRole('professor');validateCourse(a);
+  const old=courses(d).find(c=>c.id===a.id);if(old&&!admin&&old.professorId!==actor.id)throw Error('본인 강의만 수정할 수 있습니다.');
+  const c={...a,id:a.id||uid(),professorId:admin?a.professorId:actor.id,registrationStatus:'교수님 직접 등록',isTest:true,isActive:true,deleted:false};
+  if(courses(d).some(v=>v.id!==c.id&&courseKey(v)===courseKey(c)))throw Error('동일 학년도·학기·코드·분반이 있습니다.');
+  d.courses=[c,...d.courses.filter(v=>v.id!==c.id)];
+ }else if(name==='courseDelete'||name==='courseDisable'){
+  requireRole('professor');const c=courses(d).find(c=>c.id===a.id);if(!c||!admin&&c.professorId!==actor.id)throw Error('본인 강의만 삭제할 수 있습니다.');
+  const used=d.requests.some(r=>r.reviews.some(v=>v.courseId===c.id)||(r.history||[]).some(h=>h.reviews?.some(v=>v.courseId===c.id)));
+  d.courses=[{...c,isActive:false,deleted:!used,registrationStatus:'비활성화'},...d.courses.filter(v=>v.id!==c.id)];
+ }else if(name==='claimCourse'){
+  requireRole('professor');const c=courses(d).find(c=>c.id===a.id);if(!c)throw Error('강의를 찾을 수 없습니다.');
+  if(c.professorId===actor.id)return d;
+  if(d.registrations.some(v=>v.professorId===actor.id&&v.courseId===c.id&&v.status==='검증 대기'))throw Error('이미 요청했습니다.');
+  d.registrations.unshift({id:uid(),professorId:actor.id,courseId:c.id,name:c.name,type:'담당 강의 추가',data:c,status:'검증 대기',at:now()});
+ }else if(name==='registrationDecision'){
+  requireRole('admin');const reg=d.registrations.find(v=>v.id===a.id&&v.status==='검증 대기');if(!reg)throw Error('대기 요청이 아닙니다.');
+  if(!a.approve&&!a.reason?.trim())throw Error('반려 사유를 입력하세요.');
+  reg.status=a.approve?'승인 완료':'반려';reg.rejectionReason=a.reason||'';
+  if(a.approve)d.courses=[{...reg.data,professorId:reg.professorId,registrationStatus:'등록 승인 완료',isActive:true},...d.courses.filter(c=>c.id!==reg.courseId)];
+  notify(d,null,reg.professorId,'강의 요청 '+reg.status);
+ }else if(name==='accountDecision'){
+  requireRole('admin');const p=d.professors.find(v=>v.id===a.id);if(!p)throw Error('교수 계정이 없습니다.');p.accountStatus=a.approve?'활성':'반려';
+ }else if(name==='submit'){
+  requireRole('student');if(r&&(r.studentId!==actor.id||!editable(r)||r.revision!==a.revision||r.teamReview.professorId!==a.teamId))throw Error('현재 수정할 수 없는 신청입니다.');
+  const s=d.students.find(v=>v.id===actor.id),catalog={...d,courses:courses(d)};validateRequest(a,s,catalog);
+  const next=buildRequest(a,s,catalog,r),manual=await fileStore('get',a.manual.key);if(!manual)throw Error('원문 파일이 없습니다.');
+  const p=await prepareDocument(next,await manual.arrayBuffer()),key=`${s.id}/original/${next.id}-v${next.revision}-${uid()}.pdf`;
+  await fileStore('put',key,new Blob([p.bytes],{type:'application/pdf'}));
+  next.signatureTarget=p.target;next.artifacts.original={key,name:`${next.id}_v${next.revision}_original.pdf`,mime:'application/pdf',hash:p.hash};
+  d.requests=[next,...d.requests.filter(v=>v.id!==next.id)];notify(d,next,a.teamId,'팀교수 서명 승인 요청');
+ }else if(['team','course','withdraw'].includes(name)){
+  if(!r||r.withdrawn||r.revision!==a.revision)throw Error('신청 상태가 변경되었습니다.');
+  if(name==='team'){
+   requireRole('team');if(r.teamReview.professorId!==actor.id||r.teamReview.status!=='검토 중')throw Error('담당 팀교수 검토 대상이 아닙니다.');
+   if(!['승인 완료','보완 요청','반려'].includes(a.decision))throw Error('처리 결과를 확인하세요.');
+   if(a.decision==='승인 완료'){
+    const original=await fileStore('get',r.artifacts.original.key);if(!original)throw Error('원본 PDF가 없습니다.');
+    const bytes=await original.arrayBuffer();if(await digest(bytes)!==r.artifacts.original.hash)throw Error('원본 무결성 검사 실패');
+    const at=now(),p=await signDocument(bytes,r.signatureTarget,a.signature,actor.name,at),key=`${actor.id}/team-signed/${r.id}-v${r.revision}-${uid()}.pdf`;
+    await fileStore('put',key,new Blob([p.bytes],{type:'application/pdf'}));
+    r.artifacts.signed={key,name:`${r.id}_v${r.revision}_team_signed.pdf`,mime:'application/pdf',hash:p.hash};
+    Object.assign(r.teamReview,{signature:a.signature,signerName:actor.name,rc:actor.rc,approvedAt:at});
+    [...new Set(r.reviews.map(v=>v.professorId))].forEach(id=>notify(d,r,id,'서명본 수업별 확인 요청'));
+   }else if(!a.feedback?.trim())throw Error('보완·반려 사유를 입력하세요.');
+   Object.assign(r.teamReview,{status:a.decision,feedback:a.feedback||''});r.reviews.forEach(v=>v.status=a.decision==='승인 완료'?'검토 중':'전달 대기');
+  }else if(name==='course'){
+   requireRole('professor');const v=r.reviews.find(v=>v.courseId===a.courseId&&v.professorId===actor.id);
+   if(!v||v.status!=='검토 중'||r.teamReview.status!=='승인 완료')throw Error('담당 수업 검토 대상이 아닙니다.');
+   if(!['확인 완료','보완 요청','반려'].includes(a.decision))throw Error('결과를 확인하세요.');
+   if(a.decision!=='확인 완료'&&!a.feedback?.trim())throw Error('검토 의견을 입력하세요.');
+   Object.assign(v,{status:a.decision,feedback:a.feedback||'',updatedAt:now()});
+  }else{requireRole('student');if(r.studentId!==actor.id||['최종 확인 완료','반려'].includes(state(r)))throw Error('취소할 수 없습니다.');r.withdrawn=true;}
+  notify(d,r,r.studentId,name==='team'?'팀교수 '+a.decision:name==='course'?'수업 '+a.decision:'신청 취소');
+ }else if(name==='archive'){
+  for(const id of a.ids){const q=d.requests.find(r=>r.id===id);if(!q||!actor.roles.some(role=>visible(q,role,actor.id))||!['최종 확인 완료','반려','신청 취소'].includes(state(q)))throw Error('완료·반려·취소 내역만 숨길 수 있습니다.');}
+  d.archives[actor.id]=[...new Set([...(d.archives[actor.id]||[]),...a.ids])];
+ }else if(name==='restore'){d.archives[actor.id]=[];
+ }else if(name==='settings'){
+  requireRole('admin');d.settings={...d.settings,reasons:a.reasons,allowAutoPdf:false};
+ }else if(name==='import'){
+  requireRole('admin');if(!['professors','courses','majors','rc'].includes(a.kind))throw Error('등록 종류를 확인하세요.');
+  const m=new Map(d[a.kind].map(v=>[v.id,v]));a.rows.forEach(v=>m.set(v.id,{...m.get(v.id),...v}));d[a.kind]=[...m.values()];
+ }else if(name==='assign'){
+  requireRole('admin');const s=d.students.find(v=>v.id===a.studentId);if(!s)throw Error('학생이 없습니다.');s.teamId=a.teamId;
+ }else throw Error('지원하지 않는 작업입니다.');
+ d.logs.unshift({id:uid(),at:now(),actor:actor.name,action:name,requestId:r?.id||(name==='submit'?d.requests[0].id:''),description:a.decision||a.kind||'자료 변경'});
+ localStorage.setItem(KEY,JSON.stringify(d));return d;
+}
+</script>
+
+<script type="text/plain" data-file="src/hooks/useAttendance.js">
+import {useState,useEffect,useRef} from 'react';
+import {live,client,api} from '../services/api.js';
+import {load,action,courses,KEY} from '../services/local.js';
+import {fileStore,inspect} from '../services/files.js';
+import {initial} from '../data/demo.js';
+import {uid} from '../lib/domain.js';
+export function useAttendance(){
+ const [db,setDb]=useState(null),[role,setRole]=useState('student'),[profId,setProfId]=useState('demo-prof-3'),[session,setSession]=useState(null);
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');const busy=useRef(false);
+ async function refresh(){
+  try{const d=live?await api('state'):load();if(!live)d.courses=courses(d);setDb(d);setError('');return d;}
+  catch(e){setError(e.message);}finally{setLoading(false);}
+ }
+ useEffect(()=>{
+  if(!live){refresh();return;}
+  let mounted=true;
+  client.auth.getSession().then(({data})=>{if(mounted){setSession(data.session);if(data.session)refresh();else setLoading(false);}});
+  const {data:{subscription}}=client.auth.onAuthStateChange((event,s)=>{if(mounted){setSession(s);if(s)setTimeout(refresh,0);else{setDb(null);setLoading(false);}}});
+  return ()=>{mounted=false;subscription.unsubscribe();};
+ },[]);
+ useEffect(()=>{
+  const t=setInterval(()=>{if(!document.hidden&&!busy.current&&(!live||session))refresh();},12000);
+  const f=e=>{if(!live&&e.key===KEY)refresh();};window.addEventListener('storage',f);
+  return ()=>{clearInterval(t);window.removeEventListener('storage',f);};
+ },[session]);
+ useEffect(()=>{if(live&&db?.me&&!db.me.roles.includes(role))setRole(db.me.roles[0]);},[db?.me,role]);
+ useEffect(()=>{if(notice){const t=setTimeout(()=>setNotice(''),7000);return ()=>clearTimeout(t);}},[notice]);
+ const me=live?db?.me:role==='student'?db?.students[0]:role==='admin'?{id:'demo-admin',name:'관리자',roles:['admin'],accountStatus:'활성'}:db?.professors.find(p=>p.id===profId);
+ async function act(name,args={}){
+  if(busy.current)throw Error('이전 작업을 처리 중입니다.');busy.current=true;
+  try{if(live)await api(name,args);else await action(name,args,{...me,role});await refresh();setNotice(live?'서버에 반영했습니다.':'로컬 시연에 반영했습니다. 실제 이메일은 발송하지 않았습니다.');}
+  finally{busy.current=false;}
+ }
+ async function upload(file,kind){
+  const mime=await inspect(file,kind==='manual'),key=`${me.id}/${kind}/${uid()}.${mime==='application/pdf'?'pdf':mime==='image/png'?'png':'jpg'}`;
+  if(live){const q=await client.storage.from('evidence').upload(key,file,{contentType:mime,upsert:false});if(q.error)throw q.error;}else await fileStore('put',key,file);
+  return {key,name:file.name,mime,size:file.size,kind};
+ }
+ async function getFile(key){
+  if(live){const q=await client.storage.from('evidence').download(key);if(q.error)throw q.error;return q.data;}
+  const b=await fileStore('get',key);if(!b)throw Error('파일을 찾을 수 없습니다.');return b;
+ }
+ async function discard(key){if(live){const q=await client.storage.from('evidence').remove([key]);if(q.error)throw q.error;}else await fileStore('delete',key);}
+ async function reset(){if(live)throw Error('운영 초기화는 허용하지 않습니다.');await fileStore('clear');localStorage.setItem(KEY,JSON.stringify(initial()));await refresh();}
+ return {db,me,role,setRole,profId,setProfId,session,live,loading,error,notice,setNotice,refresh,act,upload,getFile,discard,reset};
+}
+</script>
+
+<script type="text/plain" data-file="src/components/UI.jsx">
+import React,{useRef,useEffect} from 'react';
+
+export function Note({children}){return <div className="flex gap-2 rounded-md border border-line bg-brand-light p-4 text-xs leading-relaxed text-brand"><Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0"/><div>{children}</div></div>;}
+export function Field({id,label,children}){return <div className="min-w-0"><label className="label" htmlFor={id}>{label}</label>{children}</div>;}
+export function ErrorText({value}){return value?<p role="alert" className="my-4 rounded border border-red-200 bg-red-50 p-3 text-sm leading-relaxed text-red-700">{value}</p>:null;}
+export function Empty({children}){return <div className="px-5 py-12 text-center"><Folder aria-hidden="true" className="mx-auto mb-3 h-7 w-7 text-muted"/><p className="text-sm font-semibold">표시할 신청이 없습니다</p><p className="mt-3 text-xs leading-6 text-muted">{children}</p></div>;}
+export function Badge({value}){const ok=['확인 완료','승인 완료','최종 확인 완료','등록 승인 완료','활성'].includes(value),Icon=ok?CheckCircle:Clock;return <span className="inline-flex shrink-0 items-center gap-1 rounded bg-brand-light px-2 py-1 text-[10px] text-brand"><Icon className="h-3 w-3" aria-hidden="true"/>{value}</span>;}
+let stack=[];
+export function Modal({title,onClose,busy=false,wide=false,children}){
+ const ref=useRef(),close=useRef(onClose),lock=useRef(busy),id=React.useId();close.current=onClose;lock.current=busy;
+ useEffect(()=>{
+  const opener=document.activeElement,node=ref.current,overflow=document.body.style.overflow;stack.push(node);document.body.style.overflow='hidden';
+  (node.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')||node).focus();
+  const key=e=>{
+   if(stack.at(-1)!==node)return;
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!lock.current)close.current();}
+   if(e.key==='Tab'){
+    const a=[...node.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(v=>v.getClientRects().length);
+    if(!a.length){e.preventDefault();return;}
+    if(e.shiftKey&&(document.activeElement===a[0]||document.activeElement===node)){e.preventDefault();a.at(-1).focus();}
+    else if(!e.shiftKey&&(document.activeElement===a.at(-1)||document.activeElement===node)){e.preventDefault();a[0].focus();}
+   }
+  };
+  node.addEventListener('keydown',key);
+  return ()=>{stack=stack.filter(v=>v!==node);node.removeEventListener('keydown',key);document.body.style.overflow=stack.length?'hidden':overflow;if(opener?.isConnected)opener.focus();};
+ },[]);
+ return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-5"><section ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex="-1" className={'flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-lg bg-white shadow-xl '+(wide?'max-w-5xl':'max-w-xl')}><div className="flex items-center justify-between gap-4 border-b border-line p-5"><h2 id={id} className="text-lg font-bold">{title}</h2><button type="button" disabled={busy} aria-label="창 닫기" className="rounded p-1 hover:bg-paper" onClick={onClose}><X className="h-5 w-5"/></button></div><div className="overflow-y-auto p-5 sm:p-6">{children}</div></section></div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/Signature.jsx">
+import React,{useRef,useEffect} from 'react';
+
+export default function Signature({value,onChange,disabled}){
+ const ref=useRef(),drawing=useRef(false),ink=useRef(false),latest=useRef(value);latest.current=value;
+ useEffect(()=>{
+  const c=ref.current;let active=true;
+  const resize=()=>{
+   const r=c.getBoundingClientRect(),ratio=devicePixelRatio||1;c.width=Math.round(r.width*ratio);c.height=Math.round(r.height*ratio);
+   const ctx=c.getContext('2d');ctx.scale(ratio,ratio);ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';
+   if(latest.current){const src=latest.current,img=new Image();img.onload=()=>{if(active&&latest.current===src)ctx.drawImage(img,0,0,r.width,r.height);};img.src=src;}
+  };
+  const o=new ResizeObserver(resize);o.observe(c);return ()=>{active=false;o.disconnect();};
+ },[]);
+ useEffect(()=>{if(!value){const c=ref.current;c.getContext('2d').clearRect(0,0,c.width,c.height);}},[value]);
+ const point=e=>{const r=ref.current.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+ const end=e=>{if(!drawing.current)return;drawing.current=false;if(ink.current)onChange(ref.current.toDataURL('image/png'));if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);};
+ return <div><div className="mb-3 flex justify-between gap-3"><p className="font-semibold">팀교수 본인 직접 서명</p><button type="button" disabled={disabled} className="flex items-center gap-1 text-xs text-brand" onClick={()=>onChange('')}><RefreshCw className="h-3 w-3"/>지우기</button></div><canvas ref={ref} className="signature rounded border border-slate-400" aria-label="팀교수 마우스 또는 터치 서명" onPointerDown={e=>{if(disabled)return;e.preventDefault();drawing.current=true;ink.current=false;e.currentTarget.setPointerCapture(e.pointerId);const c=ref.current.getContext('2d');c.beginPath();c.moveTo(...point(e));}} onPointerMove={e=>{if(!drawing.current)return;e.preventDefault();ink.current=true;const c=ref.current.getContext('2d');c.lineTo(...point(e));c.stroke();}} onPointerUp={end} onPointerCancel={end}/><p className="mt-2 text-xs leading-relaxed text-muted">학생 서명은 필요하지 않습니다. 이번 신청에 한해 팀교수 서명을 PDF에 삽입합니다.</p></div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/PdfViewer.jsx">
+import React,{useEffect,useRef,useState} from 'react';
+
+import {download} from '../lib/domain.js';
+function Page({doc,index,scale,target,onSign}){
+ const ref=useRef(),[base,setBase]=useState(null);
+ useEffect(()=>{
+  let active=true,task;
+  doc.getPage(index+1).then(async p=>{
+   if(!active)return;const v=p.getViewport({scale}),b=p.getViewport({scale:1}),ratio=Math.min(devicePixelRatio||1,2),c=ref.current;
+   c.width=v.width*ratio;c.height=v.height*ratio;setBase({w:b.width,h:b.height,width:v.width});
+   task=p.render({canvasContext:c.getContext('2d'),viewport:v,transform:ratio===1?null:[ratio,0,0,ratio,0,0]});
+   try{await task.promise;}catch(e){if(e.name!=='RenderingCancelledException')console.error(e);}
+  });return ()=>{active=false;task?.cancel();};
+ },[doc,index,scale]);
+ return <div className="pdf-page relative mx-auto mb-4 max-w-full bg-white" style={{width:base?.width}}><canvas ref={ref} aria-label={`PDF ${index+1}쪽`}/>{target?.pageIndex===index&&base&&onSign&&<button type="button" onClick={onSign} className="absolute border-2 border-dashed border-brand bg-brand-light/90 text-xs font-bold text-brand" style={{left:target.x/base.w*100+'%',top:(base.h-target.y-target.h)/base.h*100+'%',width:target.w/base.w*100+'%',height:target.h/base.h*100+'%'}}>팀교수 서명란 · 눌러서 서명</button>}</div>;
+}
+export default function PdfViewer({blob,name='공인출석계.pdf',target,onSign}){
+ const [doc,setDoc]=useState(null),[scale,setScale]=useState(.85),[error,setError]=useState(''),[url,setUrl]=useState('');const frame=useRef();
+ useEffect(()=>{
+  let active=true,task;setDoc(null);setError('');const u=URL.createObjectURL(blob);setUrl(u);
+  blob.arrayBuffer().then(b=>{if(!active)return;task=window.pdfjsLib.getDocument({data:new Uint8Array(b)});return task.promise;}).then(v=>{if(active)setDoc(v);}).catch(e=>{if(active)setError(e.message);});
+  return ()=>{active=false;task?.destroy();URL.revokeObjectURL(u);};
+ },[blob]);
+ return <section className="overflow-hidden rounded border border-line"><div className="flex flex-wrap justify-between gap-2 bg-white p-3"><div className="flex items-center gap-3"><button type="button" aria-label="PDF 축소" onClick={()=>setScale(v=>Math.max(.4,v-.15))}><Minus className="h-4 w-4"/></button><span className="text-xs tabular-nums">{Math.round(scale*100)}%</span><button type="button" aria-label="PDF 확대" onClick={()=>setScale(v=>Math.min(1.8,v+.15))}><Plus className="h-4 w-4"/></button></div><div className="flex gap-2"><button type="button" className="btn secondary" onClick={()=>download(blob,name)}><Download className="h-3 w-3"/>다운로드</button><button type="button" className="btn secondary" onClick={()=>{try{frame.current.contentWindow.focus();frame.current.contentWindow.print();}catch{window.open(url,'_blank','noopener');}}}>인쇄</button></div></div><div className="max-h-[620px] overflow-y-auto bg-slate-200 p-3">{error?<p role="alert">{error}</p>:!doc?<p role="status" className="p-8 text-center">PDF 불러오는 중…</p>:Array.from({length:doc.numPages},(_,i)=><Page key={i} doc={doc} index={i} scale={scale} target={target} onSign={onSign}/>)}</div><iframe className="hidden" ref={frame} src={url} title="PDF 인쇄 문서"/><p className="bg-white p-3 text-[11px] text-muted">인쇄가 차단되면 내려받은 PDF를 별도 뷰어에서 인쇄하세요.</p></section>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/FilePreview.jsx">
+import React,{useState,useEffect} from 'react';
+import {Modal,ErrorText} from './UI.jsx';
+import PdfViewer from './PdfViewer.jsx';
+import {download} from '../lib/domain.js';
+export default function FilePreview({store,file,onClose}){
+ const [blob,setBlob]=useState(null),[url,setUrl]=useState(''),[error,setError]=useState('');
+ useEffect(()=>{
+  let active=true,u;(async()=>{try{const b=file.local||await store.getFile(file.key);if(!active)return;setBlob(b);u=URL.createObjectURL(b);setUrl(u);}catch(e){if(active)setError(e.message);}})();
+  return ()=>{active=false;if(u)URL.revokeObjectURL(u);};
+ },[file]);
+ return <Modal title={file.name} wide onClose={onClose}><ErrorText value={error}/>{!blob&&!error&&<p role="status">파일 불러오는 중…</p>}{blob&&(/\.pdf$/i.test(file.name)||file.mime==='application/pdf'?<PdfViewer blob={blob} name={file.name}/>:<div><img src={url} alt={file.name} className="aspect-[4/3] w-full object-contain"/><button type="button" className="btn secondary mt-4" onClick={()=>download(blob,file.name)}>이미지 다운로드</button></div>)}</Modal>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/StudentFields.jsx">
+import React from 'react';
+import {Field} from './UI.jsx';
+export default function StudentFields({value:f,onChange,rcOptions,departments=[],prefix='student',lockNumber=false,disabled=false}){
+ const set=(k,v)=>onChange({...f,[k]:v});
+ return <div className="grid gap-4 sm:grid-cols-2"><Field id={prefix+'-number'} label="학번"><input id={prefix+'-number'} name="studentNumber" required inputMode="numeric" pattern="[0-9]{6,12}" className="field" readOnly={lockNumber} disabled={disabled} value={f.studentNumber||''} onChange={e=>set('studentNumber',e.target.value.replace(/\D/g,''))}/></Field><Field id={prefix+'-department'} label="소속 학부"><input id={prefix+'-department'} name="department" required maxLength="120" list={prefix+'-departments'} className="field" disabled={disabled} value={f.department||''} onChange={e=>set('department',e.target.value)}/><datalist id={prefix+'-departments'}>{departments.map(v=><option key={v} value={v}/>)}</datalist></Field><Field id={prefix+'-semesters'} label="현재 몇 학기째인가요?"><select id={prefix+'-semesters'} name="enrolledSemesters" required disabled={disabled} className="field" value={f.enrolledSemesters||''} onChange={e=>set('enrolledSemesters',Number(e.target.value))}><option value="">등록 학기 수 선택</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}학기째</option>)}</select></Field><Field id={prefix+'-rc'} label="소속 RC"><select id={prefix+'-rc'} name="rc" required className="field" disabled={disabled} value={f.rc||''} onChange={e=>onChange({...f,rc:e.target.value,teamId:''})}><option value="">RC 선택</option>{rcOptions.map(v=><option key={v} value={v}>{v}{v==='로뎀 RC'?' · 테스트 전용':''}</option>)}</select></Field></div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/AuthPage.jsx">
+import React,{useState,useEffect} from 'react';
+
+import {api,client} from '../services/api.js';
+import {RC,validateEnrollment} from '../lib/domain.js';
+import {Field,Note,ErrorText} from '../components/UI.jsx';
+import StudentFields from '../components/StudentFields.jsx';
+export default function AuthPage({live,onDemo}){
+ const [mode,setMode]=useState('login'),[kind,setKind]=useState('student'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[consent,setConsent]=useState(false);
+ const [f,setF]=useState({studentNumber:'',department:'',enrolledSemesters:'',rc:''});
+ const [rc,setRc]=useState(''),[department,setDepartment]=useState(''),[professorId,setProfessorId]=useState('');
+ const [catalog,setCatalog]=useState({rcOptions:RC,departments:[],professors:[]}),[challenge,setChallenge]=useState(null),[code,setCode]=useState(''),[verified,setVerified]=useState(false);
+ const [clock,setClock]=useState(Date.now()),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ useEffect(()=>{if(live)api('catalog').then(setCatalog).catch(e=>setError(e.message));},[live]);
+ useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),1000);return ()=>clearInterval(t);},[]);
+ const remaining=Math.max(0,Math.ceil(((challenge?.expiresAt||0)-clock)/1000)),cooldown=Math.max(0,Math.ceil(((challenge?.resendAt||0)-clock)/1000));
+ const profs=catalog.professors.filter(p=>p.rc===rc&&p.department===department);
+ const selected=catalog.professors.find(p=>p.id===professorId);
+ const depts=[...new Set(catalog.professors.filter(p=>p.rc===rc).map(p=>p.department).filter(Boolean))];
+ const invalidate=()=>{setChallenge(null);setVerified(false);setCode('');};
+ function changeMode(v){setMode(v);setError('');setMessage('');setPassword('');setConfirm('');invalidate();}
+ async function run(fn){setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function send(){
+  await run(async()=>{
+   if(kind==='student'&&!/^[A-Za-z0-9._+-]{1,64}$/.test(email))throw Error('학교 이메일 아이디만 입력하세요.');
+   if(kind==='professor'&&(!rc||!department||!professorId))throw Error('RC·학부·본인 이름을 선택하세요.');
+   const q=await api('otpSend',{kind,emailId:email,professorId,rc,department});
+   setChallenge({...q,expiresAt:Date.parse(q.expiresAt),resendAt:Date.parse(q.resendAt)});setCode('');setVerified(false);setMessage('인증번호를 발송했습니다.');
+  });
+ }
+ async function submit(e){
+  e.preventDefault();await run(async()=>{
+   if(mode==='login'){
+    if(!live)throw Error('서버가 연결되지 않았습니다. 아래 로컬 시연을 선택하세요.');
+    const q=await client.auth.signInWithPassword({email:email.includes('@')?email:email+'@handong.ac.kr',password});if(q.error)throw q.error;
+   }else{
+    if(!verified||!challenge)throw Error('학교 이메일 인증을 먼저 완료하세요.');
+    if(kind==='student')validateEnrollment(f,catalog.rcOptions);
+    if(password.length<12||!/[A-Za-z]/.test(password)||!/\d/.test(password))throw Error('비밀번호는 영문·숫자를 포함해 12자 이상 설정하세요.');
+    if(password!==confirm)throw Error('비밀번호 확인이 일치하지 않습니다.');
+    if(!consent)throw Error('개인정보 처리 안내에 동의하세요.');
+    await api('register',{challengeId:challenge.id,password,consent:true,enrollment:kind==='student'?f:null});
+    setMode('login');invalidate();setPassword('');setConfirm('');
+    setMessage(kind==='student'?'회원가입을 완료했습니다. 로그인 후 이름과 담당 팀교수를 확인하세요.':'가입을 완료했습니다. 관리자 승인 후 이용할 수 있습니다.');
+   }
+  });
+ }
+ return <main className="mx-auto max-w-6xl px-5 py-10 md:py-16"><div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_480px] lg:gap-20"><section className="pt-4"><div className="mb-12 flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded bg-brand text-xl font-bold text-white">한</span><div><p className="font-bold">한동대학교</p><p className="mt-1 text-xs text-muted">공인출석계 · 비공식 학생 프로젝트</p></div></div><p className="mb-4 text-sm font-bold text-brand">신청과 확인, 한곳에서</p><h1 className="text-3xl font-bold leading-snug tracking-tight lg:text-4xl">학생에게는 간편한 제출,<br/>교수님에게는 한눈에 보는 신청.</h1><p className="mt-5 max-w-md text-sm leading-7 text-muted">학생 서명 없이 서류를 제출하세요. 교수님은 같은 페이지에서 팀 학생과 담당 강의 학생의 신청을 나란히 확인합니다.</p><ol className="my-9 space-y-5">{['학생 신청서·증빙 제출 · 서명 불필요','팀교수 PDF 서명 및 승인','각 강의 교수의 수업별 확인'].map((v,i)=><li key={v} className="flex items-center gap-3 text-sm"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-white text-xs font-bold">{i+1}</span>{v}</li>)}</ol><Note>HISNet 직접 연동이나 학교 공식 학사 서비스가 아닙니다. 실제 운영 전 학교 승인과 공식 자료 확인이 필요합니다.</Note></section>
+ <section className="panel p-6 sm:p-8"><p className="mb-3 text-xs font-semibold text-brand">한동대학교 공인출석계</p><h2 className="text-2xl font-bold">{mode==='login'?'로그인':'회원가입'}</h2><p className="mb-7 mt-3 text-xs leading-6 text-muted">{mode==='login'?'학생·교수님 모두 같은 화면에서 로그인합니다.':'먼저 학생인지 교수님인지 선택하세요. 실제 인증은 서버에서 처리합니다.'}</p>
+ <form onSubmit={submit} className="space-y-5">
+ {mode==='signup'&&<fieldset><legend className="label">사용자 유형</legend><div className="grid grid-cols-2 gap-3">{[['student','학생',User],['professor','교수님',Briefcase]].map(([k,label,Icon])=><button type="button" key={k} aria-pressed={kind===k} disabled={busy} className={'flex items-center justify-center gap-2 rounded border p-3 font-semibold '+(kind===k?'border-brand bg-brand-light text-brand':'border-line hover:bg-paper')} onClick={()=>{setKind(k);invalidate();setError('');}}><Icon aria-hidden="true" className="h-4 w-4"/>{label}</button>)}</div></fieldset>}
+ {mode==='signup'&&kind==='professor'?<><div className="grid gap-4 sm:grid-cols-2"><Field id="auth-rc" label="소속 RC"><select id="auth-rc" required disabled={busy} className="field" value={rc} onChange={e=>{setRc(e.target.value);setDepartment('');setProfessorId('');invalidate();}}><option value="">선택하세요</option>{catalog.rcOptions.map(v=><option key={v}>{v}</option>)}</select></Field><Field id="auth-dept" label="소속 학부"><select id="auth-dept" required disabled={busy||!rc} className="field" value={department} onChange={e=>{setDepartment(e.target.value);setProfessorId('');invalidate();}}><option value="">학부 선택</option>{depts.map(v=><option key={v}>{v}</option>)}</select></Field></div><Field id="auth-professor" label="교수님 이름"><select id="auth-professor" required disabled={busy||!department} className="field" value={professorId} onChange={e=>{setProfessorId(e.target.value);invalidate();}}><option value="">등록된 명단에서 본인 선택</option>{profs.map(p=><option key={p.id} value={p.id}>{p.name}{p.test?' · 테스트 전용':''}</option>)}</select></Field><div className="flex items-center gap-2 rounded border border-line bg-paper p-3 text-xs"><Mail className="h-4 w-4" aria-hidden="true"/>{selected?.maskedEmail||'공식 이메일 자동 지정 · 직접 수정 불가'}</div>{!live&&<p className="text-xs leading-6 text-muted">공식 교수 명단은 서버 연결 후 불러옵니다. 로컬 시연은 아래 버튼을 이용하세요.</p>}</>:<Field id="auth-email" label={mode==='login'?'이메일 또는 학교 이메일 아이디':'한동대학교 이메일'}><div className="flex rounded border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-brand"><input id="auth-email" name="email" autoComplete="username" required disabled={busy} className="min-w-0 flex-1 rounded bg-transparent p-3 text-sm" value={email} onChange={e=>{setEmail(e.target.value);invalidate();}}/>{mode==='signup'&&<span className="flex items-center border-l border-line bg-paper px-3 text-xs text-muted">@handong.ac.kr</span>}</div></Field>}
+ {mode==='signup'&&<><button type="button" disabled={busy||cooldown>0||verified} onClick={send} className="btn secondary w-full">{cooldown?`${cooldown}초 후 재발송`:challenge?'인증번호 재발송':'인증번호 발송'}</button>{challenge&&<div><Field id="auth-code" label="6자리 인증번호"><div className="flex gap-2"><input id="auth-code" autoComplete="one-time-code" inputMode="numeric" maxLength="6" disabled={busy||verified} className="field" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/><button type="button" disabled={busy||verified||remaining===0||code.length!==6} className="btn secondary shrink-0" onClick={()=>run(async()=>{await api('otpVerify',{challengeId:challenge.id,code});setVerified(true);setMessage('학교 이메일 인증을 완료했습니다.');})}>{verified?'완료':'확인'}</button></div></Field><p className="mt-2 text-xs text-muted">{verified?'인증 완료':remaining?`남은 시간 ${Math.floor(remaining/60)}분 ${remaining%60}초 · 최대 5회 입력`:'인증번호 만료 · 재발송하세요.'}</p></div>}{kind==='student'&&<StudentFields value={f} onChange={setF} rcOptions={catalog.rcOptions} departments={catalog.departments} prefix="signup" disabled={busy}/>}</>}
+ {(mode==='login'||verified)&&<><Field id="auth-password" label={mode==='login'?'비밀번호':'비밀번호 · 영문·숫자 12자 이상'}><input id="auth-password" type="password" required disabled={busy} autoComplete={mode==='login'?'current-password':'new-password'} className="field" value={password} onChange={e=>setPassword(e.target.value)}/></Field>{mode==='signup'&&<><Field id="auth-confirm" label="비밀번호 확인"><input id="auth-confirm" type="password" required autoComplete="new-password" className="field" disabled={busy} value={confirm} onChange={e=>setConfirm(e.target.value)}/></Field><label className="flex items-start gap-2 text-xs leading-6"><input type="checkbox" className="mt-1.5" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>가입 정보와 이메일 인증 기록 처리에 동의합니다. 제출 증빙은 담당 교수에게 제공되며, 운영용 개인정보 처리방침은 학교 검토 후 확정해야 합니다.</span></label></>}<button type="submit" disabled={busy} className="btn primary w-full">{busy?'처리 중…':mode==='login'?'로그인':'회원가입 완료'}</button></>}
+ </form><ErrorText value={error}/>{message&&<p role="status" className="mt-4 text-sm leading-6 text-brand">{message}</p>}
+ <div className="mt-6 border-t border-line pt-5 text-center">{mode==='login'?<><p className="mb-3 text-xs text-muted">아직 계정이 없으신가요?</p><button type="button" className="btn secondary w-full" disabled={busy} onClick={()=>changeMode('signup')}>회원가입</button></>:<button type="button" className="text-sm font-semibold text-brand hover:underline" disabled={busy} onClick={()=>changeMode('login')}>로그인으로 돌아가기</button>}</div>
+ {!live&&<div className="mt-5 border-t border-line pt-5"><button type="button" className="btn secondary w-full" onClick={onDemo}>로컬 시연 열기 <ArrowRight className="h-4 w-4"/></button><p className="mt-2 text-[11px] leading-6 text-muted">실제 인증을 우회해 성공 처리하지 않습니다. 가상 역할로 화면과 신청 흐름만 확인합니다.</p></div>}</section></div></main>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/ProfilePage.jsx">
+import React,{useState} from 'react';
+import {Field,Note,ErrorText} from '../components/UI.jsx';
+import StudentFields from '../components/StudentFields.jsx';
+import {api} from '../services/api.js';
+function Major({id,label,value,onChange,majors}){
+ const [q,setQ]=useState(''),[dept,setDept]=useState('');
+ const rows=majors.filter(m=>m.isActive!==false&&(!dept||m.department===dept)&&`${m.name} ${m.department}`.toLowerCase().includes(q.toLowerCase()));
+ const selected=majors.find(m=>m.id===value);
+ return <fieldset className="rounded border border-line p-4"><legend className="px-1 text-xs font-bold">{label}</legend><div className="space-y-3"><input aria-label={label+' 검색'} type="search" className="field" value={q} onChange={e=>setQ(e.target.value)} placeholder="학부·세부 전공 검색"/><select aria-label={label+' 학부'} className="field" value={dept} onChange={e=>setDept(e.target.value)}><option value="">전체 학부</option>{[...new Set(majors.map(m=>m.department))].map(v=><option key={v}>{v}</option>)}</select><Field id={id} label="세부 전공"><select id={id} className="field" value={value} onChange={e=>onChange(e.target.value)}><option value="undecided">전공 미정</option><option value="none">해당 없음</option>{rows.map(m=><option key={m.id} value={m.id}>{m.name} · {m.department}</option>)}{selected&&!rows.some(m=>m.id===value)&&<option value={value}>{selected.name}</option>}</select></Field></div></fieldset>;
+}
+export default function ProfilePage({store,onDone}){
+ const s=store.me,[f,setF]=useState({...s,firstMajorId:s.firstMajorId||'undecided',secondMajorId:s.secondMajorId||'none',teamId:s.teamId||''});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[number,setNumber]=useState(''),[emailId,setEmailId]=useState(''),[challenge,setChallenge]=useState(null),[code,setCode]=useState('');
+ const set=(k,v)=>setF(x=>({...x,[k]:v}));
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ const departments=[...new Set(store.db.majors.map(m=>m.department))];
+ return <section className="panel max-w-5xl p-5 sm:p-7"><h2 className="text-xl font-bold">{s.profileCompleted?'내 정보 · 팀교수 설정':'학생 기본 정보 확인'}</h2><p className="mb-6 mt-3 text-sm leading-7 text-muted">가입할 때 입력한 학번·학부·등록 학기·RC를 불러왔습니다. 이름과 담당 팀교수를 확인하고 필요한 정보를 수정하세요.</p><Note>현재 등록 학기 수는 학년이나 수업 학기와 다른 정보입니다. 1학기째부터 10학기째까지 직접 선택합니다. 과거 신청서는 제출 당시 정보로 보존합니다.</Note>
+ <form className="mt-6 space-y-5" onSubmit={e=>{e.preventDefault();run(async()=>{await store.act('profile',f);onDone?.();});}}><div className="grid gap-4 sm:grid-cols-2"><Field id="profile-name" label="학생 이름"><input id="profile-name" name="name" autoComplete="name" required className="field" value={f.name||''} onChange={e=>set('name',e.target.value)}/></Field><Field id="profile-email" label="인증된 학교 이메일"><input id="profile-email" readOnly className="field" value={s.email||'시연 계정 · 실제 인증 없음'}/></Field></div><StudentFields value={f} onChange={setF} rcOptions={store.db.settings.rcOptions} departments={departments} prefix="profile" lockNumber={s.profileCompleted}/><Field id="profile-team" label="담당 팀교수 · 선택한 RC 기준"><select id="profile-team" className="field" value={f.teamId} onChange={e=>set('teamId',e.target.value)}><option value="">아직 선택하지 않음</option>{store.db.professors.filter(p=>p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성').map(p=><option key={p.id} value={p.id}>{p.name}{p.test?' · 테스트 전용':''}</option>)}</select></Field><div className="grid gap-4 md:grid-cols-2"><Major id="major1" label="1전공 · 선택 정보" value={f.firstMajorId} onChange={v=>set('firstMajorId',v)} majors={store.db.majors}/><Major id="major2" label="2전공 · 선택 정보" value={f.secondMajorId} onChange={v=>set('secondMajorId',v)} majors={store.db.majors}/></div>{!store.db.majors.length&&<p className="text-xs leading-6 text-muted">공식 세부 전공 자료가 아직 없습니다. 학부는 직접 입력하고 세부 전공은 전공 미정·해당 없음으로 저장할 수 있습니다.</p>}<button type="submit" disabled={busy} className="btn primary">{busy?'저장 중…':s.profileCompleted?'변경 내용 저장':'저장 및 시작하기'}</button></form>
+ {s.profileCompleted&&<section className="mt-7 border-t border-line pt-5"><h3 className="mb-3 font-bold">학번 변경 · 관리자 확인</h3><div className="flex flex-col gap-3 sm:flex-row"><input aria-label="변경할 학번" className="field sm:max-w-xs" inputMode="numeric" value={number} onChange={e=>setNumber(e.target.value)} placeholder="새 학번"/><button type="button" disabled={busy} className="btn secondary" onClick={()=>run(()=>store.act('studentNumberRequest',{studentNumber:number}))}>변경 요청</button></div></section>}
+ {store.live&&<section className="mt-7 space-y-3 border-t border-line pt-5"><h3 className="font-bold">학교 이메일 변경 · 재인증</h3><div className="flex gap-2"><input aria-label="새 학교 이메일 아이디" className="field" value={emailId} onChange={e=>{setEmailId(e.target.value);setChallenge(null);}} placeholder="새 이메일 아이디"/><button type="button" disabled={busy} className="btn secondary shrink-0" onClick={()=>run(async()=>{setChallenge(await api('otpSend',{kind:'emailChange',emailId}));store.setNotice('새 학교 이메일로 인증번호를 발송했습니다. 5분 안에 입력하세요.');})}>인증 발송</button></div><p className="text-xs text-muted">@handong.ac.kr 주소만 사용할 수 있습니다.</p>{challenge&&<div className="flex gap-2"><input aria-label="새 이메일 인증번호" inputMode="numeric" maxLength="6" className="field" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/><button type="button" disabled={busy} className="btn primary shrink-0" onClick={()=>run(async()=>{await api('otpVerify',{challengeId:challenge.id,code});await api('emailChange',{challengeId:challenge.id});await store.refresh();setChallenge(null);})}>인증 후 변경</button></div>}</section>}
+ <ErrorText value={error}/></section>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/Layout.jsx">
+import React,{useState} from 'react';
+
+import {isProfessor,roleName} from '../lib/domain.js';
+import {client} from '../services/api.js';
+export default function Layout({store,page,setPage,onNew,onExit,children}){
+ const [drawer,setDrawer]=useState(false),[notifications,setNotifications]=useState(false);
+ const {me,role,db}=store,prof=isProfessor(role);
+ const nav=role==='student'?[['dashboard','신청 현황',Home],['profile','내 정보·팀교수',User]]:role==='admin'?[['dashboard','전체 신청 현황',Home],['courses','강의 관리',Database],['admin','데이터·요청 검증',Layers]]:[['professor','교수님 신청 현황',Home],['courses','강의 생성·수정·삭제',Database],['profile','내 정보',User]];
+ const items=[...nav,['guide','이용·구축 안내',File]],mails=db.mails.filter(m=>m.target===me.id);
+ const roles=store.live?[...(me.roles.includes('student')?['student']:[]),...(me.roles.some(isProfessor)?[me.roles.includes('professor')?'professor':'team']:[]),...(me.roles.includes('admin')?['admin']:[])]:['student','professor','admin'];
+ const selected=prof?(roles.find(isProfessor)||role):role;
+ const go=p=>{setPage(p);setDrawer(false);setNotifications(false);};
+ const side=mobile=><div className="flex h-full flex-col"><div className="flex items-center gap-3 p-6"><span className="flex h-10 w-10 items-center justify-center rounded border border-white/40 text-xl font-bold">한</span><div><p className="font-bold">한동대학교</p><p className="mt-1 text-[10px] text-slate-300">온라인 공인출석계 개발판</p></div>{mobile&&<button type="button" className="ml-auto" aria-label="메뉴 닫기" onClick={()=>setDrawer(false)}><X className="h-5 w-5"/></button>}</div><p className="mx-5 border-t border-white/20 pb-3 pt-6 text-xs text-slate-300">{roleName(role)} 서비스</p><nav aria-label="주 메뉴" className="space-y-1 px-3">{items.map(([k,label,Icon])=><button type="button" key={k} onClick={()=>go(k)} aria-current={page===k?'page':undefined} className={'flex w-full items-center gap-3 rounded px-3 py-3 text-left text-sm '+(page===k?'bg-white font-semibold text-brand':'text-slate-200 hover:bg-white/10')}><Icon className="h-[18px] w-[18px]" aria-hidden="true"/>{label}</button>)}</nav><div className="mt-auto p-5 pt-12"><div className="rounded border border-white/25 p-4 text-xs leading-6 text-slate-200"><p className="font-semibold text-white">차례대로 진행되는 확인</p>학생 서명 없이 제출<br/>→ 팀교수 서명 승인<br/>→ 수업별 최종 확인</div><p className="mt-5 flex items-center gap-2 text-[10px] text-slate-300"><Lock className="h-3 w-3"/>학교 공식 운영 전 개발판</p></div></div>;
+ return <div><aside className="fixed inset-y-0 z-30 hidden w-[224px] bg-brand text-white lg:block">{side(false)}</aside>{drawer&&<div className="fixed inset-0 z-40 flex bg-slate-900/45 lg:hidden"><aside className="w-[280px] max-w-[88vw] overflow-y-auto bg-brand text-white">{side(true)}</aside><button type="button" className="flex-1" aria-label="메뉴 배경 닫기" onClick={()=>setDrawer(false)}/></div>}<div className="lg:ml-[224px]"><header className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-5 py-4 md:px-8"><div className="flex items-center gap-3"><button type="button" className="lg:hidden" aria-label="메뉴 열기" onClick={()=>setDrawer(true)}><Menu className="h-5 w-5"/></button><p className="text-xs text-muted">학사 서비스 / <span className="font-semibold text-ink">공인출석계</span></p></div><div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2 text-xs text-muted">{store.live?'서비스':'시연 역할'}<select aria-label="서비스 선택" value={selected} className="rounded border border-line bg-paper p-2 text-xs text-ink" onChange={e=>{store.setRole(e.target.value);go(isProfessor(e.target.value)?'professor':'dashboard');}}>{roles.map(v=><option key={v} value={v}>{roleName(v)}</option>)}</select></label><div className="relative"><button type="button" aria-label="알림" aria-expanded={notifications} className="p-2" onClick={()=>setNotifications(!notifications)}><Bell className="h-5 w-5 text-muted"/></button>{notifications&&<section className="absolute right-0 top-10 max-h-96 w-72 max-w-[85vw] overflow-y-auto rounded border border-line bg-white p-4 shadow-lg"><div className="flex justify-between"><h2 className="font-bold">알림</h2><button type="button" aria-label="알림 닫기" onClick={()=>setNotifications(false)}><X className="h-4 w-4"/></button></div>{mails.length?mails.slice(0,20).map(m=><button type="button" key={m.id} onClick={()=>go(m.requestId?'request:'+m.requestId:'courses')} className="mt-3 block w-full border-t border-line pt-3 text-left text-xs leading-6">{m.kind}<span className="block text-muted">{m.status}</span></button>):<p className="mt-4 text-xs text-muted">새 알림이 없습니다.</p>}</section>}</div><span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{me.name?.[0]||'학'}</span><span className="text-xs">{me.name||'이름 등록 필요'}</span><button type="button" className="text-xs text-muted hover:text-brand" onClick={()=>store.live?client.auth.signOut():onExit()}>로그아웃</button></div></header><main className="mx-auto max-w-[1760px] p-5 md:p-8"><div className="mb-6 flex flex-wrap justify-between gap-4"><div><p className="mb-2 text-xs text-muted">공인출석계 · 통합 개발판</p><h1 className="text-[28px] font-bold tracking-tight">{items.find(v=>v[0]===page)?.[1]||'신청 현황'}</h1><p className="mt-2 text-sm leading-6 text-muted">{prof?'팀 학생과 강의 학생의 신청을 한 페이지에서 함께 확인하세요.':'가입 정보와 신청 내역을 한곳에서 관리하세요.'}</p></div>{role==='student'&&<button type="button" onClick={onNew} className="btn primary self-start"><Plus className="h-4 w-4"/>공인출석계 신청</button>}</div><div className="mb-6 rounded border border-line bg-brand-light p-4 text-xs leading-6 text-brand">{store.live?'서버 연결 개발판 · 학교 승인 후 실제 운영하세요.':'로컬 시연 · 이 브라우저에만 저장되며 실제 이메일은 발송하지 않습니다.'} 학생 서명은 받지 않으며, 팀교수만 PDF에 서명합니다.</div>{!store.live&&prof&&<div className="panel mb-6 flex flex-wrap items-center gap-3 p-4"><label htmlFor="demo-professor" className="text-xs font-bold">시연 교수 계정</label><select id="demo-professor" className="max-w-full rounded border border-line p-2 text-sm" value={store.profId} onChange={e=>store.setProfId(e.target.value)}>{db.professors.map(p=><option key={p.id} value={p.id}>{p.rc} · {p.name}</option>)}</select><span className="text-[11px] text-muted">정수빈 계정은 팀·강의 양쪽 기능을 시연합니다.</span></div>}{children}<footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-5 text-[11px] text-muted"><p>한동대학교 공인출석계 · 비공식 학생 프로젝트</p><button type="button" onClick={()=>go('guide')}>이용 안내·운영 준비 현황</button></footer></main></div></div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/RequestList.jsx">
+import React,{useState} from 'react';
+
+import {visible,state,fmt,csv} from '../lib/domain.js';
+import {Badge,Empty,ErrorText} from './UI.jsx';
+export default function RequestList({store,scope,onOpen,compact=false}){
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('전체'),[selected,setSelected]=useState([]),[hidden,setHidden]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const {me,db}=store,role=scope||store.role,archives=db.archives[me.id]||[];
+ const all=db.requests.filter(r=>visible(r,role,me.id));
+ const rows=all.filter(r=>(hidden?archives.includes(r.id):!archives.includes(r.id))&&(filter==='전체'||state(r)===filter)&&`${r.studentName} ${r.note} ${r.id}`.toLowerCase().includes(query.toLowerCase()));
+ const team=role==='team',professor=role==='professor',allowed=!['team','professor'].includes(role)||me.roles.includes(role),Icon=team?User:File;
+ async function run(fn){setBusy(true);setError('');try{await fn();setSelected([]);}catch(e){setError(e.message);}finally{setBusy(false);}}
+ const pending=all.filter(r=>!r.withdrawn&&(team?r.teamReview.status==='검토 중':professor?r.reviews.some(v=>v.professorId===me.id&&v.status==='검토 중'):!['반려','최종 확인 완료','신청 취소'].includes(state(r)))).length;
+ return <section className="panel min-w-0 overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 p-5"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded bg-brand-light text-brand"><Icon aria-hidden="true" className="h-4 w-4"/></span><div><h2 className="font-bold">{team?'팀 학생 신청 목록':professor?'강의 학생 신청 목록':'신청서 목록'}</h2><p className="mt-1 text-[11px] text-muted">{team?'담당 팀 학생 · 서명 후 승인':professor?'팀교수 승인 후 전달 · 수업별 확인':'제출 내역과 처리 상태'}</p></div></div><span className="rounded bg-paper px-2 py-1 text-xs text-muted">대기 <strong className="text-brand">{pending}</strong>건</span></div><div className="flex divide-x divide-line border-y border-line bg-paper/50 text-center">{[['전체',all.length],['진행 중',pending],['완료',all.filter(r=>state(r)==='최종 확인 완료').length]].map(([k,n])=><div key={k} className="flex-1 p-3"><p className="text-[11px] text-muted">{k}</p><p className="mt-1 text-xl font-bold tabular-nums">{n}<span className="ml-1 text-[11px] font-normal text-muted">건</span></p></div>)}</div>
+ {!allowed?<Empty>{team?'이 계정에 배정된 팀교수 역할이 없습니다.':'이 계정에 배정된 강의교수 역할이 없습니다.'}<br/>페이지는 통합하지만 실제 승인 권한은 따로 검증합니다.</Empty>:<><div className="space-y-3 p-4"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted" aria-hidden="true"/><input type="search" aria-label={(team?'팀':'강의')+' 신청 검색'} className="field pl-9" value={query} onChange={e=>setQuery(e.target.value)} placeholder="이름, 사유 또는 신청번호 검색"/></div><div className="flex gap-2"><select aria-label="상태 필터" className="field flex-1" value={filter} onChange={e=>setFilter(e.target.value)}>{['전체','팀교수 검토 중','수업별 확인 중','보완 요청','반려','최종 확인 완료','신청 취소'].map(v=><option key={v}>{v}</option>)}</select><button type="button" aria-label="현재 신청 목록 내려받기" className="btn secondary shrink-0" onClick={()=>csv([['신청번호','이름','사유','상태'],...rows.map(r=>[r.id,r.studentName,r.note,state(r)])],'공인출석계_목록.csv')}><Download className="h-4 w-4"/></button></div></div><div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-line px-4 py-3 text-[11px]"><label className="flex items-center gap-2"><input type="checkbox" checked={!!rows.length&&rows.every(r=>selected.includes(r.id))} onChange={e=>setSelected(e.target.checked?rows.map(r=>r.id):[])}/>전체 선택</label><span className="text-muted">{selected.length}건</span>{professor&&<button type="button" disabled={busy||!selected.length} className="font-semibold text-brand" onClick={()=>run(async()=>{for(const r of rows.filter(r=>selected.includes(r.id)))for(const v of r.reviews.filter(v=>v.professorId===me.id&&v.status==='검토 중'))await store.act('course',{id:r.id,revision:r.revision,courseId:v.courseId,decision:'확인 완료'});})}>일괄 확인</button>}<button type="button" className="text-brand" disabled={busy||!selected.length} onClick={()=>{if(confirm('완료·반려·취소 항목을 내 목록에서 숨길까요? 원본은 보존됩니다.'))run(()=>store.act('archive',{ids:selected}));}}>목록 삭제</button><label className="ml-auto flex items-center gap-1 text-muted"><input type="checkbox" checked={hidden} onChange={e=>setHidden(e.target.checked)}/>숨긴 내역</label>{hidden&&<button type="button" onClick={()=>run(()=>store.act('restore'))}>복원</button>}</div><div className={compact?'max-h-[700px] divide-y divide-line overflow-y-auto':'divide-y divide-line'}>{rows.map(r=><article key={r.id} className="flex gap-3 p-4 hover:bg-paper"><input aria-label={r.note+' 선택'} type="checkbox" className="mt-1" checked={selected.includes(r.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,r.id]:v.filter(id=>id!==r.id))}/><button type="button" className="min-w-0 flex-1 text-left" onClick={()=>onOpen(r.id,role)}><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold">{r.studentName}</span><Badge value={state(r)}/></div><h3 className={'line-clamp-2 text-sm font-semibold leading-6 '+(state(r)==='최종 확인 완료'?'text-muted line-through':'')}>{r.note||r.reason}</h3><p className="mt-2 truncate text-xs text-muted">{r.reviews.filter(v=>!professor||v.professorId===me.id).map(v=>v.courseName).join(', ')}</p><p className="mt-3 text-[11px] text-muted">{fmt(r.start)} ~ {fmt(r.end)}</p></button><button type="button" aria-label="신청 상세 보기" className="self-center text-muted" onClick={()=>onOpen(r.id,role)}><ChevronRight className="h-4 w-4"/></button></article>)}</div>{!rows.length&&<Empty>{query||filter!=='전체'?'검색어나 상태 필터를 변경하세요.':team?'담당 팀 학생이 제출하면 이곳에 표시됩니다.':professor?'팀교수의 서명 승인이 끝나면 전달됩니다.':'신청 버튼으로 공인출석계를 제출하세요.'}</Empty>}<ErrorText value={error}/><p className="border-t border-line p-4 text-[11px] text-muted">총 {rows.length}건 · 기록은 목록 삭제로 지워지지 않습니다.</p></>}
+ </section>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/ProfessorPage.jsx">
+import React from 'react';
+import RequestList from '../components/RequestList.jsx';
+export default function ProfessorPage({store,onOpen}){
+ return <div className="grid items-start gap-5 xl:grid-cols-2"><RequestList key={'team-'+store.me.id} store={store} scope="team" onOpen={onOpen} compact/><RequestList key={'class-'+store.me.id} store={store} scope="professor" onOpen={onOpen} compact/></div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/RequestForm.jsx">
+import React,{useState,useEffect} from 'react';
+
+import {Modal,Field,Note,ErrorText} from '../components/UI.jsx';
+import PdfViewer from '../components/PdfViewer.jsx';
+import FilePreview from '../components/FilePreview.jsx';
+import {inspect} from '../services/files.js';
+import {validateRequest,buildRequest} from '../lib/domain.js';
+import {prepareDocument} from '../services/pdf.js';
+function CourseRow({row,index,courses,professors,student,onChange,onDelete}){
+ const current=courses.find(c=>c.id===row.courseId);
+ const [type,setType]=useState(current?.category||'교양'),[department,setDepartment]=useState(current?.department||''),[group,setGroup]=useState(current?.categoryName||''),[major,setMajor]=useState(current?.major||''),[code,setCode]=useState(current?.code||''),[q,setQ]=useState('');
+ const rows=courses.filter(c=>c.category===type&&(!department||c.department===department)&&(!group||c.categoryName===group)&&(!major||c.major===major)&&`${c.name} ${c.englishName} ${c.code}`.toLowerCase().includes(q.toLowerCase()));
+ const depts=[...new Set(courses.filter(c=>c.category===type).map(c=>c.department))].sort((a,b)=>Number(b===student.department)-Number(a===student.department)||a.localeCompare(b,'ko'));
+ const reset=()=>{setCode('');onChange({...row,courseId:''});};
+ return <fieldset className="rounded border border-line p-4"><legend className="px-1 text-xs font-bold">신청 수업 {index+1}</legend><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field id={'cs-q'+index} label="과목 검색"><input id={'cs-q'+index} className="field" type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="과목명·영어명·코드"/></Field><Field id={'cs-type'+index} label="교양 또는 전공"><select id={'cs-type'+index} className="field" value={type} onChange={e=>{setType(e.target.value);setDepartment('');setGroup('');setMajor('');reset();}}><option>교양</option><option>전공</option></select></Field><Field id={'cs-dept'+index} label={type==='교양'?'교양 영역':'학부 · 내 학부 우선'}><select id={'cs-dept'+index} className="field" value={department} onChange={e=>{setDepartment(e.target.value);setGroup('');setMajor('');reset();}}><option value="">전체</option>{depts.map(v=><option key={v}>{v}</option>)}</select></Field><Field id={'cs-group'+index} label="카테고리"><select id={'cs-group'+index} className="field" value={group} onChange={e=>{setGroup(e.target.value);reset();}}><option value="">전체</option>{[...new Set(courses.filter(c=>c.category===type&&(!department||c.department===department)).map(c=>c.categoryName).filter(Boolean))].map(v=><option key={v}>{v}</option>)}</select></Field>{type==='전공'&&<Field id={'cs-major'+index} label="세부 전공"><select id={'cs-major'+index} className="field" value={major} onChange={e=>{setMajor(e.target.value);reset();}}><option value="">전체</option>{[...new Set(courses.filter(c=>c.category===type&&(!department||c.department===department)).map(c=>c.major).filter(Boolean))].map(v=><option key={v}>{v}</option>)}</select></Field>}<Field id={'cs-code'+index} label="과목"><select id={'cs-code'+index} required className="field" value={code} onChange={e=>{setCode(e.target.value);onChange({...row,courseId:''});}}><option value="">과목 선택</option>{[...new Map(rows.map(c=>[c.code,c])).values()].map(c=><option key={c.code} value={c.code}>{c.isTest?'시연 · ':''}{c.name} · {c.code}</option>)}</select></Field><Field id={'cs-section'+index} label="분반"><select id={'cs-section'+index} required className="field" value={row.courseId} onChange={e=>onChange({...row,courseId:e.target.value})}><option value="">분반 선택</option>{rows.filter(c=>c.code===code).map(c=><option key={c.id} value={c.id}>{c.section}분반 · {professors.find(p=>p.id===c.professorId)?.name}</option>)}</select></Field></div><div className="mt-3"><Field id={'cs-dates'+index} label="실제 결석 날짜 · 쉼표로 구분"><input id={'cs-dates'+index} required className="field" value={row.dates} onChange={e=>onChange({...row,dates:e.target.value})} placeholder="2026-12-02, 2026-12-04"/></Field></div><div className="mt-3 flex justify-between gap-3 text-xs"><span className="text-muted">담당 교수: {professors.find(p=>p.id===current?.professorId)?.name||'분반 선택 후 자동 지정'}</span><button type="button" className="text-brand" onClick={onDelete}>수업 삭제</button></div></fieldset>;
+}
+export default function RequestForm({store,existing,onClose}){
+ const {me,db}=store,[f,setF]=useState({id:existing?.id,revision:existing?.revision,year:existing?.year||'2026',semester:existing?.semester||'2학기',rc:existing?.rc||me.rc,teamId:existing?.teamReview.professorId||me.teamId||'',reasonCode:existing?.reasonCode||'2',note:existing?.note||'',start:existing?.start||'',end:existing?.end||'',classes:existing?.reviews.map(v=>({courseId:v.courseId,dates:v.dates.join(', ')}))||[{courseId:'',dates:''}],manual:existing?.manual||null,evidence:existing?.evidence||[]});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[blob,setBlob]=useState(null),[consent,setConsent]=useState(false),[file,setFile]=useState(null),[showReasons,setShowReasons]=useState(false);
+ const set=(k,v)=>setF(s=>({...s,[k]:v}));
+ useEffect(()=>{setBlob(null);setConsent(false);},[f]);
+ const offered=db.courses.filter(c=>c.isActive!==false&&String(c.year)===String(f.year)&&c.semester===f.semester);
+ async function add(list,kind){
+  try{const a=[...list];if(!a.length)return;for(const v of a)await inspect(v,kind==='manual');
+   if(kind==='manual')set('manual',{local:a[0],name:a[0].name,mime:'application/pdf'});
+   else{if(f.evidence.length+a.length>10)throw Error('증빙은 최대 10개입니다.');set('evidence',[...f.evidence,...a.map(local=>({local,name:local.name,mime:local.type}))]);}
+  }catch(e){setError(e.message);}
+ }
+ async function preview(){
+  setBusy(true);setError('');
+  try{validateRequest(f,me,db);const r=buildRequest(f,me,db,existing),b=f.manual.local||await store.getFile(f.manual.key),p=await prepareDocument(r,await b.arrayBuffer());setBlob(new Blob([p.bytes],{type:'application/pdf'}));}
+  catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ async function submit(e){
+  e.preventDefault();setBusy(true);setError('');const uploaded=[];
+  try{
+   validateRequest(f,me,db);if(!blob||!consent)throw Error('최신 제출 문서와 개인정보 제공 대상을 확인하세요.');
+   const convert=async(file,kind)=>{if(!file.local)return file;const m=await store.upload(file.local,kind);uploaded.push(m.key);return m;};
+   const manual=await convert(f.manual,'manual'),evidence=[];for(const v of f.evidence)evidence.push(await convert(v,'evidence'));
+   await store.act('submit',{...f,manual,evidence});onClose();
+  }catch(e){for(const k of uploaded)await store.discard(k).catch(()=>{});setError(e.message);}finally{setBusy(false);}
+ }
+ return <Modal title={existing?'신청서 수정·새 버전 제출':'공인출석계 신청'} wide busy={busy} onClose={onClose}><form className="space-y-6" onSubmit={submit}><Note>학생 서명은 받지 않습니다. 직접 첨부한 공인출석계에 팀교수 서명용 부속 페이지를 추가합니다. 같은 사유·기간의 여러 수업은 하나의 신청으로 제출할 수 있습니다.</Note><section><h3 className="mb-3 font-bold">1. 학생 정보 · 자동 입력</h3><dl className="grid grid-cols-2 gap-4 rounded border border-line bg-paper p-4 sm:grid-cols-4">{[['이름',me.name],['학번',me.studentNumber],['학부',me.department],['등록 학기',me.enrolledSemesters?me.enrolledSemesters+'학기째':'등록 필요'],['학교 이메일',me.email||'시연 · 미인증'],['RC',me.rc],['1전공',me.major1],['2전공',me.major2]].map(([k,v])=><div key={k} className="min-w-0"><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 break-words text-sm">{v||'미등록'}</dd></div>)}</dl><p className="mt-3 text-xs text-muted">학생 정보와 기본 팀교수는 ‘내 정보·팀교수’ 메뉴에서 수정할 수 있습니다.</p></section><section><h3 className="mb-4 font-bold">2. 학년도·학기·팀교수</h3><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><Field id="rq-year" label="학년도"><input id="rq-year" type="number" min="2000" max="2100" required className="field" value={f.year} onChange={e=>setF({...f,year:e.target.value,classes:[{courseId:'',dates:''}]})}/></Field><Field id="rq-sem" label="수업 학기"><select id="rq-sem" className="field" value={f.semester} onChange={e=>setF({...f,semester:e.target.value,classes:[{courseId:'',dates:''}]})}>{['1학기','여름학기','2학기','겨울학기'].map(v=><option key={v}>{v}</option>)}</select></Field><Field id="rq-rc" label="RC"><select id="rq-rc" disabled={!!existing} className="field" value={f.rc} onChange={e=>setF({...f,rc:e.target.value,teamId:''})}>{db.settings.rcOptions.map(v=><option key={v}>{v}</option>)}</select></Field><Field id="rq-team" label="담당 팀교수"><select id="rq-team" required disabled={!!existing} className="field" value={f.teamId} onChange={e=>set('teamId',e.target.value)}><option value="">선택하세요</option>{db.professors.filter(p=>p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div></section><section><h3 className="mb-3 font-bold">3. 수업 및 결석 날짜</h3><div className="space-y-3">{f.classes.map((row,i)=><CourseRow key={i} index={i} row={row} student={me} courses={offered} professors={db.professors} onChange={v=>set('classes',f.classes.map((x,j)=>i===j?v:x))} onDelete={()=>set('classes',f.classes.filter((_,j)=>i!==j))}/>)}</div><button type="button" className="btn secondary mt-3" onClick={()=>set('classes',[...f.classes,{courseId:'',dates:''}])}><Plus className="h-4 w-4"/>다른 수업 추가</button></section><section className="space-y-4"><h3 className="font-bold">4. 공인출석 사유·기간</h3><Field id="rq-reason" label="공인출석 사유 번호"><select id="rq-reason" className="field" value={f.reasonCode} onChange={e=>set('reasonCode',e.target.value)}>{db.settings.reasons.map(v=><option key={v.code} value={v.code}>제{v.code}호 · {v.description}</option>)}</select></Field><Note>{db.settings.reasons.find(v=>v.code===f.reasonCode)?.description}</Note><button type="button" aria-expanded={showReasons} className="text-xs text-brand underline" onClick={()=>setShowReasons(!showReasons)}>전체 사유 {showReasons?'접기':'보기'}</button>{showReasons&&<ul className="space-y-2 rounded bg-paper p-4 text-xs leading-6">{db.settings.reasons.map(v=><li key={v.code}>제{v.code}호: {v.description}</li>)}</ul>}<Field id="rq-note" label="구체적 사유"><textarea id="rq-note" required rows="4" maxLength="3000" className="field" placeholder="행사명 등 구체적 사유를 작성해 주세요." value={f.note} onChange={e=>set('note',e.target.value)}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field id="rq-start" label="시작 날짜"><input id="rq-start" required type="date" className="field" value={f.start} onChange={e=>set('start',e.target.value)}/></Field><Field id="rq-end" label="종료 날짜"><input id="rq-end" required type="date" min={f.start} className="field" value={f.end} onChange={e=>set('end',e.target.value)}/></Field></div></section><section><h3 className="mb-3 font-bold">5. 공인출석계 PDF</h3><input aria-label="공인출석계 PDF 첨부" type="file" accept=".pdf" disabled={busy} className="field" onChange={e=>{add(e.target.files,'manual');e.target.value='';}}/>{f.manual&&<div className="mt-3 flex gap-3"><button type="button" className="min-w-0 flex-1 break-all text-left text-sm text-brand" onClick={()=>setFile(f.manual)}>{f.manual.name}</button><button type="button" aria-label="공인출석계 삭제" onClick={()=>set('manual',null)}><Trash2 className="h-4 w-4"/></button></div>}</section><section><h3 className="mb-3 font-bold">6. 증빙자료 · 별도 파일</h3>{f.reasonCode==='9'&&<Note>조기취업인 경우 재직증명서, 건강보험자격득실확인서(직장가입자) 첨부</Note>}<div className="mt-3 rounded border border-dashed border-slate-400 bg-paper p-6 text-center" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files,'evidence');}}><Upload className="mx-auto mb-3 h-6 w-6 text-muted" aria-hidden="true"/><p className="mb-3 text-xs text-muted">파일을 놓거나 선택하세요. PDF·JPG·PNG / 각 10MB 이하 / 최대 10개</p><label className="btn secondary cursor-pointer focus-within:ring-2 focus-within:ring-brand">다른 파일 추가<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy} onChange={e=>{add(e.target.files,'evidence');e.target.value='';}}/></label></div><ul className="divide-y divide-line">{f.evidence.map((v,i)=><li key={v.key||i} className="flex gap-3 py-3"><button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-brand" onClick={()=>setFile(v)}>{v.name}</button><button type="button" aria-label={v.name+' 삭제'} onClick={()=>set('evidence',f.evidence.filter((_,j)=>j!==i))}><Trash2 className="h-4 w-4"/></button></li>)}</ul></section><section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-bold">7. 제출 문서 확인 · 학생 서명 불필요</h3><button type="button" className="btn secondary" disabled={busy} onClick={preview}><Eye className="h-4 w-4"/>{busy?'처리 중…':'제출 PDF 미리보기'}</button></div>{blob?<PdfViewer blob={blob}/>:<p className="rounded bg-paper p-5 text-xs leading-6 text-muted">첨부 원문과 팀교수 서명란을 확인하세요. 정보를 수정하면 미리보기를 다시 생성해야 합니다.</p>}<label className="mt-5 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>신청 내용·제출 대상·증빙자료를 확인했으며, 담당 팀교수와 수업 교수님에게 신청 정보와 자료를 제공합니다.</span></label></section><ErrorText value={error}/><div className="flex justify-end gap-2 border-t border-line pt-5"><button type="button" disabled={busy} onClick={onClose} className="btn secondary">취소</button><button type="submit" disabled={busy||!blob||!consent} className="btn primary">{busy?'제출 중…':'서명 없이 팀교수에게 제출'}</button></div></form>{file&&<FilePreview store={store} file={file} onClose={()=>setFile(null)}/>}</Modal>;
+}
+</script>
+
+<script type="text/plain" data-file="src/components/TeamReview.jsx">
+import React,{useState,useEffect} from 'react';
+import {Modal,Field,Note,ErrorText} from './UI.jsx';
+import Signature from './Signature.jsx';
+import PdfViewer from './PdfViewer.jsx';
+import {digest,signDocument} from '../services/pdf.js';
+export default function TeamReview({store,request:r,onClose}){
+ const [original,setOriginal]=useState(null),[signed,setSigned]=useState(null),[signature,setSignature]=useState(''),[signing,setSigning]=useState(false),[checked,setChecked]=useState(false),[decision,setDecision]=useState('승인 완료'),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{let active=true;(async()=>{try{const f=r.artifacts?.original;if(!f)throw Error('원본 PDF가 없는 이전 내역입니다.');const b=await store.getFile(f.key);if(await digest(await b.arrayBuffer())!==f.hash)throw Error('원본 무결성 검사 실패');if(active)setOriginal(b);}catch(e){if(active)setError(e.message);}})();return ()=>{active=false;};},[r.id,r.revision]);
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <Modal title="팀 학생 신청 · 팀교수 서명·검토" wide busy={busy} onClose={onClose}><Note>팀교수의 직접 서명만 받습니다. 학생 서명은 필요하지 않습니다. 원본은 보존하고 실제 PDF 내부에 팀교수 서명을 삽입합니다.</Note><div className="my-5 grid gap-4 sm:grid-cols-2"><Field id="team-result" label="검토 결과"><select id="team-result" className="field" value={decision} onChange={e=>setDecision(e.target.value)}><option>승인 완료</option><option>보완 요청</option><option>반려</option></select></Field><Field id="team-comment" label="검토 의견 · 보완·반려 시 필수"><textarea id="team-comment" className="field" rows="2" maxLength="2000" value={feedback} onChange={e=>setFeedback(e.target.value)}/></Field></div>{original&&<PdfViewer blob={signed||original} target={signed?null:r.signatureTarget} onSign={signed?null:()=>setSigning(true)}/>}
+ {decision==='승인 완료'&&signing&&<section className="mt-5 rounded border border-brand p-4"><Signature value={signature} disabled={busy} onChange={v=>{setSignature(v);setSigned(null);setChecked(false);}}/><div className="mt-4 flex justify-end gap-2"><button type="button" className="btn secondary" disabled={busy} onClick={()=>{setSigning(false);setSignature('');setSigned(null);}}>서명 취소</button><button type="button" className="btn primary" disabled={busy||!signature} onClick={()=>run(async()=>{const p=await signDocument(await original.arrayBuffer(),r.signatureTarget,signature,store.me.name,new Date().toISOString());setSigned(new Blob([p.bytes],{type:'application/pdf'}));setSigning(false);setChecked(false);})}>PDF에 서명 적용</button></div></section>}
+ {signed&&decision==='승인 완료'&&<label className="mt-5 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1" checked={checked} onChange={e=>setChecked(e.target.checked)}/>신청 내용과 이번 PDF 내부 서명 위치를 최종 확인했습니다.</label>}<ErrorText value={error}/><div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} className="btn secondary" onClick={onClose}>취소</button>{decision==='승인 완료'&&<button type="button" disabled={busy||!original} className="btn secondary" onClick={()=>{setSigned(null);setChecked(false);setSigning(true);}}>서명하기</button>}<button type="button" disabled={busy||decision==='승인 완료'&&(!signed||!checked)} className="btn primary" onClick={()=>run(async()=>{if(decision==='승인 완료'&&(!signed||!checked))throw Error('서명본을 확인하세요.');await store.act('team',{id:r.id,revision:r.revision,decision,feedback,signature});onClose();})}>{busy?'저장 중…':decision==='승인 완료'?'서명 및 확인':decision}</button></div></Modal>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/RequestDetail.jsx">
+import React,{useState} from 'react';
+import {Modal,Badge,ErrorText} from '../components/UI.jsx';
+import FilePreview from '../components/FilePreview.jsx';
+import TeamReview from '../components/TeamReview.jsx';
+import {state,editable,fmt} from '../lib/domain.js';
+export default function RequestDetail({store,request:r,scope,onClose,onEdit}){
+ const [file,setFile]=useState(null),[team,setTeam]=useState(false),[review,setReview]=useState(null),[decision,setDecision]=useState('확인 완료'),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const role=scope||store.role,s=r.studentSnapshot||{name:r.studentName},rows=role==='professor'?r.reviews.filter(v=>v.professorId===store.me.id):r.reviews;
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ function files(title,items){return <section className="mt-6"><h3 className="mb-3 font-bold">{title}</h3>{items.length?items.map(f=><button type="button" key={f.key} onClick={()=>setFile(f)} className="mb-2 block w-full rounded border border-line p-4 text-left hover:bg-paper"><span className="break-all text-sm text-brand">{f.name}</span>{f.hash&&<span className="mt-2 block break-all text-[10px] text-muted">SHA-256: {f.hash}</span>}<span className="mt-2 block text-xs text-muted">미리보기 · 다운로드 · 인쇄</span></button>):<p className="rounded bg-paper p-4 text-xs text-muted">{title.includes('서명본')?'팀교수 승인 대기 중':'파일 미등록'}</p>}</section>;}
+ if(team)return <TeamReview store={store} request={r} onClose={()=>setTeam(false)}/>;
+ return <Modal title="공인출석계 상세" wide busy={busy} onClose={onClose}><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-xs text-muted">{r.id} · {r.revision}차 · {fmt(r.submitted)}</p><Badge value={state(r)}/></div><h3 className="mt-5 text-xl font-bold leading-8">{r.note||r.reason}</h3><section className="mt-6"><h3 className="mb-3 font-bold">신청 당시 학생 정보</h3><dl className="grid grid-cols-2 gap-4 rounded border border-line bg-paper p-4 sm:grid-cols-4">{[['이름',s.name],['학번',s.studentNumber],['학부',s.department||s.majorDepartment],['등록 학기',s.enrolledSemesters?s.enrolledSemesters+'학기째':'이전 내역 · 미등록'],['RC',s.rc],['이메일',s.email||'시연 · 미인증'],['1전공',s.major1],['2전공',s.major2]].map(([k,v])=><div key={k} className="min-w-0"><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 break-words text-sm">{v||'미등록'}</dd></div>)}</dl></section><section className="mt-6"><h3 className="mb-3 font-bold">신청 사유·기간</h3><p className="text-sm leading-7">제{r.reasonCode}호 · {r.reasonDescription}<br/>{fmt(r.start)} ~ {fmt(r.end)}<br/>{r.year}학년도 {r.semester}</p><p className="mt-3 whitespace-pre-wrap break-words rounded bg-paper p-4 text-sm leading-7">{r.note}</p></section>
+ {files('공인출석계 원본 PDF',r.artifacts?.original?[r.artifacts.original]:[])}{files('팀교수 서명본 PDF',r.artifacts?.signed?[r.artifacts.signed]:[])}{r.manual&&files('학생이 직접 첨부한 원문',[r.manual])}{files('증빙자료 · 별도 파일',r.evidence||[])}
+ <section className="mt-6 rounded border border-line p-4"><div className="flex justify-between gap-3"><h3 className="font-bold">팀교수 승인</h3><Badge value={r.teamReview.status}/></div><p className="mt-3 text-sm">{r.teamReview.signerName||r.teamName||store.db.professors.find(p=>p.id===r.teamReview.professorId)?.name} · {r.teamReview.rc||r.rc}</p><p className="mt-2 text-xs text-muted">승인 시각: {r.teamReview.approvedAt?new Date(r.teamReview.approvedAt).toLocaleString('ko-KR'):'대기 중'}</p>{r.teamReview.feedback&&<p className="mt-3 whitespace-pre-wrap break-words bg-paper p-3 text-sm">{r.teamReview.feedback}</p>}{role==='team'&&store.me.roles.includes('team')&&r.teamReview.professorId===store.me.id&&r.teamReview.status==='검토 중'&&!r.withdrawn&&<button type="button" className="btn primary mt-4" onClick={()=>setTeam(true)}>PDF 서명·검토</button>}</section>
+ <section className="mt-6"><div className="mb-3 flex justify-between"><h3 className="font-bold">신청 수업 {rows.length}개</h3><span className="text-xs text-muted">{rows.filter(v=>['확인 완료','승인 완료'].includes(v.status)).length}/{rows.length} 확인</span></div><progress className="mb-4 h-2 w-full" aria-label="수업별 확인 진행률" max={rows.length||1} value={rows.filter(v=>['확인 완료','승인 완료'].includes(v.status)).length}/>{rows.map(v=><article key={v.courseId} className="mb-3 rounded border border-line p-4"><div className="flex flex-wrap justify-between gap-3"><h4 className={'font-semibold '+(['확인 완료','승인 완료'].includes(v.status)?'text-muted line-through':'')}>{v.courseName} · {v.section}분반</h4><Badge value={v.status}/></div><p className="mt-3 text-xs leading-6 text-muted">{v.code} · {r.year} {r.semester}<br/>담당 교수: {store.db.professors.find(p=>p.id===v.professorId)?.name||'등록된 교수'}<br/>결석 날짜: {(v.dates||[]).map(fmt).join(', ')}</p>{v.feedback&&<p className="mt-3 whitespace-pre-wrap break-words bg-paper p-3 text-sm">{v.feedback}</p>}{role==='professor'&&store.me.roles.includes('professor')&&v.professorId===store.me.id&&v.status==='검토 중'&&r.teamReview.status==='승인 완료'&&!r.withdrawn&&<button type="button" className="btn primary mt-3" onClick={()=>{setReview(v);setDecision('확인 완료');setFeedback('');}}>이 수업 확인</button>}</article>)}</section>
+ {review&&<section className="mt-4 space-y-3 rounded border border-brand p-4"><h3 className="font-bold">{review.courseName} 검토</h3><select aria-label="수업 검토 결과" className="field" value={decision} onChange={e=>setDecision(e.target.value)}><option>확인 완료</option><option>보완 요청</option><option>반려</option></select><textarea aria-label="수업 검토 의견" rows="3" maxLength="2000" className="field" value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="보완·반려 시 사유를 입력하세요."/><div className="flex justify-end gap-2"><button type="button" disabled={busy} className="btn secondary" onClick={()=>setReview(null)}>취소</button><button type="button" disabled={busy} className="btn primary" onClick={()=>run(async()=>{await store.act('course',{id:r.id,revision:r.revision,courseId:review.courseId,decision,feedback});setReview(null);})}>수업 결과 저장</button></div></section>}
+ {!!r.history?.length&&<section className="mt-6"><h3 className="mb-3 font-bold">이전 제출본 · 기존 서명·기록 보존</h3>{r.history.map((h,i)=><details key={i} className="mb-3 rounded border border-line p-4"><summary className="cursor-pointer text-sm">{h.revision}차 · {h.note?.slice(0,60)}</summary><p className="mt-3 whitespace-pre-wrap break-words text-sm">{h.note}</p><div className="mt-3 flex flex-wrap gap-2">{[h.artifacts?.original,h.artifacts?.signed,...(h.evidence||[])].filter(Boolean).map(f=><button type="button" className="btn secondary" key={f.key} onClick={()=>setFile(f)}>{f.name}</button>)}</div></details>)}</section>}
+ <section className="mt-6"><h3 className="mb-3 font-bold">처리 이력</h3><ol className="space-y-3 border-l border-line pl-4">{store.db.logs.filter(l=>l.requestId===r.id).slice(0,20).map(l=><li key={l.id} className="text-xs leading-6">{l.actor} · {l.description||l.action}<span className="block text-muted">{new Date(l.at).toLocaleString('ko-KR')}</span></li>)}</ol></section><ErrorText value={error}/><div className="mt-6 flex flex-wrap justify-between gap-3 border-t border-line pt-5"><div className="flex flex-wrap gap-2">{role==='student'&&editable(r)&&<button type="button" className="btn primary" onClick={onEdit}>수정·새 버전 제출</button>}{role==='student'&&!['최종 확인 완료','반려','신청 취소'].includes(state(r))&&<button type="button" disabled={busy} className="btn secondary" onClick={()=>{if(confirm('신청을 취소할까요? 기록은 보존됩니다.'))run(()=>store.act('withdraw',{id:r.id,revision:r.revision}));}}>신청 취소</button>}</div><button type="button" disabled={busy} className="btn secondary" onClick={onClose}>닫기</button></div>{file&&<FilePreview store={store} file={file} onClose={()=>setFile(null)}/>}</Modal>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/CoursesPage.jsx">
+import React,{useState} from 'react';
+
+import {Modal,Note,Field,Badge,ErrorText,Empty} from '../components/UI.jsx';
+import {uid} from '../lib/domain.js';
+export default function CoursesPage({store}){
+ const [query,setQuery]=useState(''),[term,setTerm]=useState('전체'),[edit,setEdit]=useState(null),[detail,setDetail]=useState(null),[catalog,setCatalog]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const all=store.db.courses,admin=store.role==='admin',allowed=admin||store.me.roles.includes('professor');
+ const rows=all.filter(c=>admin||c.professorId===store.me.id).filter(c=>(term==='전체'||`${c.year} ${c.semester}`===term)&&`${c.name} ${c.englishName} ${c.code}`.toLowerCase().includes(query.toLowerCase()));
+ const blank=()=>({id:uid(),year:'2026',semester:'2학기',category:'전공',department:store.me.department||'',categoryName:'',major:'',code:'',name:'',englishName:'',credits:'3',section:'01',room:'',professorId:store.me.id,englishLecture:false,note:'',times:[{day:'월',start:'09:00',end:'10:15'}]});
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ if(!allowed)return <section className="panel"><Empty>강의 담당 역할이 배정되지 않았습니다. 관리자에게 확인하세요.</Empty></section>;
+ return <section className="panel p-5 sm:p-6"><div className="mb-5 flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">내 담당 강의</h2><p className="mt-2 text-xs text-muted">본인 강의를 생성·수정·삭제할 수 있습니다.</p></div><div className="flex flex-wrap gap-2"><button type="button" className="btn secondary" onClick={()=>setCatalog(true)}>기존 개설 강의에서 추가</button><button type="button" className="btn primary" onClick={()=>setEdit(blank())}><Plus className="h-4 w-4"/>강의 생성</button></div></div><Note>{store.live?'운영 환경의 신규 강의·수정 사항은 관리자 검증 후 반영합니다.':'로컬 테스트 강의는 즉시 학생 선택 목록에 반영합니다.'} 신청 이력이 없는 강의는 삭제하고, 이력이 있으면 비활성화하여 과거 기록을 보존합니다.</Note><div className="my-5 flex flex-col gap-3 sm:flex-row"><input aria-label="내 강의 검색" className="field" type="search" placeholder="과목명·영어명·코드 검색" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="학기 선택" className="field sm:w-48" value={term} onChange={e=>setTerm(e.target.value)}><option>전체</option>{[...new Set(all.map(c=>`${c.year} ${c.semester}`))].map(v=><option key={v}>{v}</option>)}</select></div><div className="divide-y divide-line border-y border-line">{rows.map(c=><article key={c.id} className="py-5"><div className="flex flex-wrap justify-between gap-3"><div><h3 className="font-semibold">{c.name} · {c.section}분반</h3><p className="mt-2 text-xs leading-6 text-muted">{c.code} · {c.year} {c.semester} · {c.category} · {c.credits}학점<br/>{(c.times||[]).map(t=>`${t.day} ${t.start}~${t.end}`).join(' / ')} · {c.room}<br/>확인 대기 {store.db.requests.reduce((n,r)=>n+r.reviews.filter(v=>v.courseId===c.id&&v.status==='검토 중').length,0)}건</p></div><Badge value={c.registrationStatus}/></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn secondary" onClick={()=>setDetail(c)}>상세</button><button type="button" className="btn secondary" disabled={busy||c.isActive===false} onClick={()=>setEdit({...c,times:c.times?.length?structuredClone(c.times):blank().times})}>수정</button><button type="button" className="btn secondary" disabled={busy||c.isActive===false} onClick={()=>{if(confirm('강의를 삭제할까요? 신청 이력이 있으면 비활성화하고 기록을 보존합니다.'))run(()=>store.act('courseDelete',{id:c.id}));}}><Trash2 className="h-3.5 w-3.5"/>삭제</button></div></article>)}</div>{!rows.length&&<Empty>강의를 생성하거나 기존 개설 강의에서 추가하세요.</Empty>}<section className="mt-6"><h3 className="mb-3 font-bold">강의 등록·변경 요청</h3>{store.db.registrations.filter(v=>admin||v.professorId===store.me.id).map(v=><div key={v.id} className="mb-3 rounded border border-line p-4"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm">{v.name} · {v.type}</p><Badge value={v.status}/></div>{v.rejectionReason&&<p className="mt-2 text-xs text-red-700">{v.rejectionReason}</p>}</div>)}</section><ErrorText value={error}/>
+ {edit&&<Modal title={all.some(c=>c.id===edit.id)?'강의 수정':'새 강의 생성'} wide busy={busy} onClose={()=>setEdit(null)}><form className="space-y-5" onSubmit={e=>{e.preventDefault();run(async()=>{await store.act('courseSave',edit);setEdit(null);});}}><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[['year','학년도'],['department','소속 학부·교양 영역'],['categoryName','카테고리'],['major','세부 전공'],['code','과목코드'],['name','한글 과목명'],['englishName','영어 과목명'],['credits','학점'],['section','분반번호'],['room','강의실']].map(([k,label])=><Field key={k} id={'course-'+k} label={label}><input id={'course-'+k} required={!['major','categoryName'].includes(k)} className="field" value={edit[k]||''} onChange={e=>setEdit({...edit,[k]:e.target.value})}/></Field>)}<Field id="course-sem" label="학기"><select id="course-sem" className="field" value={edit.semester} onChange={e=>setEdit({...edit,semester:e.target.value})}>{['1학기','여름학기','2학기','겨울학기'].map(v=><option key={v}>{v}</option>)}</select></Field><Field id="course-type" label="교양 또는 전공"><select id="course-type" className="field" value={edit.category} onChange={e=>setEdit({...edit,category:e.target.value})}><option>교양</option><option>전공</option></select></Field>{admin?<Field id="course-owner" label="담당 교수"><select id="course-owner" required className="field" value={edit.professorId} onChange={e=>setEdit({...edit,professorId:e.target.value})}><option value="">선택하세요</option>{store.db.professors.filter(p=>p.roles.includes('professor')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>:<><Field id="course-owner" label="담당 교수 · 계정 기준"><input id="course-owner" readOnly className="field" value={store.me.name}/></Field><Field id="course-email" label="담당 교수 이메일 · 변경 불가"><input id="course-email" readOnly className="field" value={store.me.email||'시연 계정 · 미인증'}/></Field></>}</div><section><h3 className="mb-3 font-bold">강의시간</h3><div className="space-y-3">{edit.times.map((t,i)=><div key={i} className="grid grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_28px] gap-2"><select aria-label={`${i+1}번째 요일`} className="field" value={t.day} onChange={e=>setEdit({...edit,times:edit.times.map((v,j)=>i===j?{...v,day:e.target.value}:v)})}>{['월','화','수','목','금','토','일'].map(v=><option key={v}>{v}</option>)}</select>{['start','end'].map(k=><input key={k} aria-label={`${i+1}번째 ${k==='start'?'시작':'종료'} 시간`} required type="time" className="field" value={t[k]} onChange={e=>setEdit({...edit,times:edit.times.map((v,j)=>i===j?{...v,[k]:e.target.value}:v)})}/>)}<button type="button" aria-label="강의시간 삭제" onClick={()=>setEdit({...edit,times:edit.times.filter((_,j)=>i!==j)})}><Trash2 className="h-4 w-4"/></button></div>)}</div><button type="button" className="btn secondary mt-3" onClick={()=>setEdit({...edit,times:[...edit.times,{day:'월',start:'09:00',end:'10:15'}]})}>+ 강의시간 추가</button></section><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.englishLecture} onChange={e=>setEdit({...edit,englishLecture:e.target.checked})}/>영어강의</label><Field id="course-note" label="기타 비고"><textarea id="course-note" rows="3" className="field" value={edit.note||''} onChange={e=>setEdit({...edit,note:e.target.value})}/></Field><ErrorText value={error}/><div className="flex justify-end gap-2"><button type="button" disabled={busy} className="btn secondary" onClick={()=>setEdit(null)}>취소</button><button type="submit" disabled={busy} className="btn primary">{busy?'저장 중…':store.live?'검증 요청':'강의 저장'}</button></div></form></Modal>}
+ {catalog&&<Modal title="기존 개설 강의 추가" wide onClose={()=>setCatalog(false)}><input aria-label="개설 강의 검색" type="search" className="field mb-4" value={query} onChange={e=>setQuery(e.target.value)} placeholder="과목명·영어명·코드 검색"/>{all.filter(c=>`${c.name} ${c.englishName} ${c.code}`.toLowerCase().includes(query.toLowerCase())).map(c=><article key={c.id} className="border-b border-line py-4"><h3 className="font-semibold">{c.name} · {c.section}분반</h3><p className="my-3 text-xs leading-6 text-muted">{c.code} · {c.year} {c.semester} · {c.credits}학점<br/>{store.db.professors.find(p=>p.id===c.professorId)?.name||'담당 미정'} · {c.room}</p>{c.professorId===store.me.id?<Badge value="이미 담당 강의에 연결됨"/>:<button type="button" disabled={busy} className="btn secondary" onClick={()=>run(()=>store.act('claimCourse',{id:c.id}))}>담당 교수 확인 요청</button>}</article>)}<ErrorText value={error}/></Modal>}
+ {detail&&<Modal title="강의 상세" onClose={()=>setDetail(null)}><dl className="space-y-4">{Object.entries({'과목명':detail.name,'영어 과목명':detail.englishName,'코드':detail.code,'분반':detail.section,'학년도·학기':detail.year+' '+detail.semester,'학부':detail.department,'세부 전공':detail.major,'학점':detail.credits,'강의실':detail.room,'수업시간':detail.times.map(t=>`${t.day} ${t.start}~${t.end}`).join(', '),'상태':detail.registrationStatus,'비고':detail.note}).map(([k,v])=><div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 break-words text-sm">{v||'미등록'}</dd></div>)}</dl></Modal>}</section>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/AdminPage.jsx">
+import React,{useState} from 'react';
+import {Note,Modal,Badge,ErrorText,Empty} from '../components/UI.jsx';
+import {csv,download} from '../lib/domain.js';
+import {api} from '../services/api.js';
+const headers={
+ professors:['교수번호','성명','RC','학부','이메일','내선번호','연구실','HeadMaster','원본출처','공식출처','확인날짜','권한'],
+ majors:['전공번호','학부','전공명','학부코드','출처','확인날짜'],
+ courses:['강의번호','과목코드','과목명','영어과목명','교수번호','구분','학부','카테고리','세부전공','분반','학년도','학기','학점','강의실'],
+ rc:['학번','성명','RC']
+};
+export default function AdminPage({store}){
+ const [tab,setTab]=useState('registrations'),[selected,setSelected]=useState([]),[q,setQ]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[kind,setKind]=useState(null),[preview,setPreview]=useState([]),[detail,setDetail]=useState(null),[settings,setSettings]=useState(structuredClone(store.db.settings));
+ const db=store.db,rows=(db[tab]||[]).filter(v=>JSON.stringify(v).toLowerCase().includes(q.toLowerCase()));
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function decide(approve){await run(async()=>{if(!approve&&!reason.trim())throw Error('반려 사유를 입력하세요.');for(const id of selected)await store.act(tab==='registrations'?'registrationDecision':tab==='profileChanges'?'profileDecision':'accountDecision',{id,approve,reason});setSelected([]);});}
+ async function read(file){
+  if(!file)return;await run(async()=>{
+   if(file.size>5242880)throw Error('5MB 이하 파일을 선택하세요.');
+   const b=window.XLSX.read(await file.arrayBuffer(),{type:'array'}),m=window.XLSX.utils.sheet_to_json(b.Sheets[b.SheetNames[0]],{header:1,defval:'',raw:false}),h=m[0]?.map(v=>String(v).trim());
+   if(!h||headers[kind].some(v=>!h.includes(v)))throw Error('양식의 열 이름을 확인하세요.');
+   if(m.length>5001)throw Error('최대 5,000행입니다.');
+   const result=m.slice(1).filter(r=>r.some(v=>String(v).trim())).map(row=>{
+    const get=k=>String(row[h.indexOf(k)]||'').trim(),id=get(headers[kind][0]);if(!id)throw Error('고유 식별번호가 없습니다.');
+    if(kind==='professors')return {id,name:get('성명'),rc:get('RC'),department:get('학부'),email:get('이메일').toLowerCase(),extension:get('내선번호'),office:get('연구실'),headMaster:['예','true','1'].includes(get('HeadMaster')),imageSource:get('원본출처'),officialSource:get('공식출처'),verifiedAt:get('확인날짜'),roles:get('권한').split(',').map(v=>v.trim()),accountStatus:'미가입',emailVerified:false};
+    if(kind==='majors')return {id,department:get('학부'),name:get('전공명'),departmentCode:get('학부코드'),sourceUrl:get('출처'),verifiedAt:get('확인날짜'),isActive:true};
+    if(kind==='rc')return {id,name:get('성명'),rc:get('RC')};
+    return {id,code:get('과목코드'),name:get('과목명'),englishName:get('영어과목명'),professorId:get('교수번호'),category:get('구분'),department:get('학부'),categoryName:get('카테고리'),major:get('세부전공'),section:get('분반'),year:get('학년도'),semester:get('학기'),credits:get('학점'),room:get('강의실'),times:[],registrationStatus:'공식 데이터 등록 완료',isActive:true};
+   });
+   if(new Set(result.map(v=>v.id)).size!==result.length)throw Error('중복 식별번호를 정리하세요.');setPreview(result);
+  });
+ }
+ return <div className="space-y-6"><Note>교수진 이미지 6개와 공식 전공·개설 강의 원본이 필요합니다. 이름만으로 이메일을 추정하거나 자료 확인을 이메일 소유 인증으로 처리하지 않습니다.</Note><section className="panel overflow-hidden"><div className="p-5"><h2 className="font-bold">데이터·계정·강의 검증</h2><div className="mt-5 flex flex-wrap gap-4">{[['registrations','강의 요청'],['professors','교수 계정'],['profileChanges','학번 변경'],['courses','강의'],['majors','학부·전공'],['rc','RC 명단'],['mails','발송함'],['logs','처리 이력']].map(([k,label])=><button type="button" key={k} className={'border-b-2 pb-2 text-xs '+(tab===k?'border-brand font-bold text-brand':'border-transparent text-muted')} onClick={()=>{setTab(k);setSelected([]);}}>{label} {db[k]?.length||0}</button>)}</div></div><div className="flex flex-wrap gap-3 border-y border-line p-4"><input aria-label="관리 자료 검색" type="search" className="field sm:max-w-sm" value={q} onChange={e=>setQ(e.target.value)} placeholder="자료 검색"/>{headers[tab]&&<button type="button" className="btn primary" onClick={()=>{setKind(tab);setPreview([]);}}>자료 가져오기</button>}<button type="button" className="btn secondary" onClick={()=>csv([['자료'],...rows.map(r=>[JSON.stringify(r)])],tab+'_목록.csv')}>목록 저장</button>{tab==='mails'&&<button type="button" disabled={busy||!store.live} className="btn secondary" onClick={()=>run(async()=>{const r=await api('dispatch');store.setNotice(`발송 ${r.sent}건 · 실패 ${r.failed}건`);await store.refresh();})}>대기 메일 처리</button>}</div>
+ {['registrations','professors','profileChanges'].includes(tab)&&<div className="flex flex-wrap items-center gap-3 border-b border-line p-4"><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!rows.length&&rows.every(v=>selected.includes(v.id))} onChange={e=>setSelected(e.target.checked?rows.map(v=>v.id):[])}/>전체 선택</label><input aria-label="반려 사유" className="field sm:max-w-xs" value={reason} onChange={e=>setReason(e.target.value)} placeholder="반려 사유"/><button type="button" disabled={busy||!selected.length} className="btn primary" onClick={()=>decide(true)}>선택 승인</button><button type="button" disabled={busy||!selected.length} className="btn secondary" onClick={()=>decide(false)}>선택 반려</button></div>}
+ <div className="max-h-[550px] divide-y divide-line overflow-y-auto">{rows.map(r=><div key={r.id} className="flex items-start gap-3 p-4">{['registrations','professors','profileChanges'].includes(tab)&&<input aria-label={(r.name||r.id)+' 선택'} type="checkbox" className="mt-1" checked={selected.includes(r.id)} onChange={e=>setSelected(s=>e.target.checked?[...s,r.id]:s.filter(v=>v!==r.id))}/>}<button type="button" className="min-w-0 flex-1 text-left" onClick={()=>setDetail(r)}><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{r.name||r.kind||r.action}</h3>{(r.status||r.accountStatus||r.registrationStatus)&&<Badge value={r.status||r.accountStatus||r.registrationStatus}/>}</div><p className="mt-2 break-all text-xs leading-6 text-muted">{tab==='professors'?`${r.rc} · ${r.department||'학부 미확인'} · ${r.email||'이메일 미확인'}`:tab==='registrations'?`${r.type} · ${r.data?.code||''} · ${r.data?.section||''}분반`:tab==='profileChanges'?`변경할 학번 ${r.studentNumber}`:r.description||r.department||r.rc||r.code||r.status}</p></button></div>)}</div>{!rows.length&&<Empty>자료를 등록하거나 요청을 기다리세요.</Empty>}</section>
+ <section className="panel p-5"><h2 className="mb-4 font-bold">학생 기본 팀교수 배정</h2>{db.students.map(s=><div key={s.id} className="mb-3 grid items-center gap-3 sm:grid-cols-[220px_minmax(0,1fr)]"><label className="text-sm" htmlFor={'assign-'+s.id}>{s.name||'이름 미등록'} · {s.studentNumber}</label><select id={'assign-'+s.id} className="field" disabled={busy} value={s.teamId||''} onChange={e=>run(()=>store.act('assign',{studentId:s.id,teamId:e.target.value}))}><option value="">미배정</option>{db.professors.filter(p=>p.roles.includes('team')&&p.accountStatus==='활성'&&p.rc===s.rc).map(p=><option key={p.id} value={p.id}>{p.rc} · {p.name}</option>)}</select></div>)}</section>
+ <section className="panel p-5"><h2 className="mb-4 font-bold">공인출석 사유 규정 · 새 신청에 적용</h2><div className="space-y-3">{settings.reasons.map((r,i)=><label key={r.code} className="block text-xs font-semibold">제{r.code}호<textarea rows="2" className="field mt-2" value={r.description} onChange={e=>setSettings(s=>({...s,reasons:s.reasons.map((v,j)=>i===j?{...v,description:e.target.value}:v)}))}/></label>)}</div><button type="button" disabled={busy} className="btn primary mt-4" onClick={()=>run(()=>store.act('settings',settings))}>규정 저장</button></section>
+ {!store.live&&<section className="panel p-5"><h2 className="mb-3 font-bold">로컬 자료 관리</h2><p className="mb-4 text-xs text-muted">JSON에는 실제 PDF·증빙 파일이 포함되지 않습니다.</p><div className="flex flex-wrap gap-2"><button type="button" className="btn secondary" onClick={()=>download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),'공인출석계_로컬자료.json')}>JSON 내보내기</button><button type="button" disabled={busy} className="btn secondary" onClick={()=>{if(confirm('이 브라우저의 모든 시연 자료와 파일을 삭제할까요?'))run(store.reset);}}>로컬 자료 초기화</button></div></section>}<ErrorText value={error}/>
+ {detail&&<Modal title="자료 상세" wide onClose={()=>setDetail(null)}><pre className="rounded bg-paper p-4 text-xs leading-6">{JSON.stringify(detail,null,2)}</pre></Modal>}
+ {kind&&<Modal title="CSV·Excel 가져오기" wide busy={busy} onClose={()=>setKind(null)}><Note>교수 권한은 team,professor 코드로 입력합니다. 확인된 출처를 저장하고 실제 이메일 소유 인증과 구분하세요.</Note><button type="button" className="btn secondary my-4" onClick={()=>csv([headers[kind]],kind+'_양식.csv')}>빈 양식 다운로드</button><input aria-label="등록 파일 선택" type="file" accept=".csv,.xlsx,.xls" className="field" onChange={e=>read(e.target.files?.[0])}/><p className="my-4 text-xs leading-6 text-muted">{headers[kind].join(' · ')}</p><p className="mb-3 text-sm">등록 예정 {preview.length}건</p><pre className="max-h-64 overflow-y-auto rounded bg-paper p-4 text-xs">{JSON.stringify(preview.slice(0,20),null,2)}</pre><ErrorText value={error}/><div className="mt-4 flex justify-end gap-2"><button type="button" className="btn secondary" onClick={()=>setKind(null)}>취소</button><button type="button" disabled={busy||!preview.length} className="btn primary" onClick={()=>run(async()=>{await store.act('import',{kind,rows:preview});setKind(null);})}>자료 등록</button></div></Modal>}</div>;
+}
+</script>
+
+<script type="text/plain" data-file="src/pages/GuidePage.jsx">
+import React,{useState} from 'react';
+
+const items=[
+ ['교수님 화면 구성','교수님 신청 현황 하나에서 왼쪽에는 팀 학생, 오른쪽에는 강의 학생 신청을 표시합니다. 좁은 화면에서는 팀 학생 목록 다음 강의 학생 목록이 이어집니다. 페이지 구분은 없지만 실제 팀 승인·수업 확인 권한은 서버에서 검증합니다.'],
+ ['학생 회원가입','학생 유형 선택 → 학교 이메일 인증 → 학번·학부·등록 학기 수(1~10)·RC → 비밀번호·동의 순서입니다. 이름과 담당 팀교수는 로그인 후 내 정보에서 확인합니다. 학년을 등록 학기 수로 자동 추정하지 않습니다.'],
+ ['교수님 회원가입','RC와 학부를 선택한 후 등록된 교수 명단에서 본인을 고릅니다. 서버가 교수 ID로 공식 이메일을 조회하고 인증번호를 발송합니다. 이메일 인증과 관리자 승인 전에는 승인 권한을 부여하지 않습니다.'],
+ ['학생 서명','학생 서명은 수집하거나 검증하지 않습니다. 팀교수만 이번 신청의 PDF에 직접 서명합니다. 과거 서명 포함 문서와 이력은 삭제하거나 변조하지 않습니다.'],
+ ['내 정보 수정','이름·학부·등록 학기 수·RC·팀교수·전공을 수정할 수 있습니다. 학번은 관리자 확인, 이메일은 학교 이메일 재인증 절차를 거칩니다. 이전 신청서에는 제출 당시 정보가 유지됩니다.'],
+ ['강의 생성·수정·삭제','본인 강의만 관리할 수 있습니다. 운영 환경에서는 생성·수정·담당 변경을 관리자 검증 후 반영합니다. 신청 이력이 있는 강의 삭제는 비활성화로 처리합니다.'],
+ ['서류·전자서명','직접 첨부한 공인출석계 원문을 보존하고 프로젝트용 팀교수 서명 부속 페이지를 추가합니다. 실제 PDF 내부에 서명을 삽입하고 원본과 서명본의 해시를 별도로 저장합니다. 인증서 기반 법적 전자서명을 대신하지 않습니다.'],
+ ['서버 연결과 이메일','이 HTML은 로컬 시연과 분리 소스 ZIP을 제공합니다. 실제 인증메일, 다른 기기 공유, 비공개 파일 권한은 Supabase 서버 배포·Resend 설정 후 사용합니다. 내부 알림은 주기적으로 새로 조회합니다.'],
+ ['공식 자료와 운영 준비','공식 교수진 이미지 6개, 공식 전공·강의 원본은 현재 포함되지 않았습니다. 학교 승인·개인정보 정책·MFA·파일 악성코드 검사·백업·실제 통합 테스트가 필요합니다.'],
+ ['구현하지 않는 기능','TA 기능, HISNet 직접 연동, 학교 공식 출석 기록 자동 변경, 교무팀·팀장·처장 결재권 임의 부여는 제공하지 않습니다.']
+];
+export default function GuidePage(){
+ const [open,setOpen]=useState(0);
+ return <section className="panel max-w-5xl p-5 sm:p-7"><h2 className="text-xl font-bold">이용 안내·운영 준비 현황</h2><p className="my-4 text-sm leading-7 text-muted">기능 코드와 실제 운영·공식 확인·테스트 완료는 구분합니다.</p><div className="divide-y divide-line border-y border-line">{items.map(([q,a],i)=><section key={q}><h3><button type="button" aria-expanded={open===i} className="flex w-full justify-between gap-4 py-5 text-left font-semibold" onClick={()=>setOpen(open===i?null:i)}>{q}<ChevronDown aria-hidden="true" className={'h-4 w-4 shrink-0 '+(open===i?'rotate-180':'')}/></button></h3>{open===i&&<p className="max-w-3xl pb-5 text-sm leading-7 text-muted">{a}</p>}</section>)}</div></section>;
+}
+</script>
+
+<script type="text/plain" data-file="src/App.jsx">
+import React,{useState,useEffect,useRef} from 'react';
+
+import {useAttendance} from './hooks/useAttendance.js';
+import {client} from './services/api.js';
+import Layout from './components/Layout.jsx';
+import {Note,ErrorText} from './components/UI.jsx';
+import RequestList from './components/RequestList.jsx';
+import AuthPage from './pages/AuthPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
+import ProfessorPage from './pages/ProfessorPage.jsx';
+import RequestForm from './pages/RequestForm.jsx';
+import RequestDetail from './pages/RequestDetail.jsx';
+import CoursesPage from './pages/CoursesPage.jsx';
+import AdminPage from './pages/AdminPage.jsx';
+import GuidePage from './pages/GuidePage.jsx';
+import {isProfessor,visible} from './lib/domain.js';
+export default function App(){
+ const store=useAttendance(),[demo,setDemo]=useState(false),[page,setPage]=useState('dashboard'),[modal,setModal]=useState(null),linked=useRef('');
+ const professor=isProfessor(store.role);
+ useEffect(()=>{setPage(professor?'professor':'dashboard');setModal(null);},[store.role,store.me?.id]);
+ function open(id,scope){setModal({type:'detail',id,scope});}
+ useEffect(()=>{
+  if(!page.startsWith('request:'))return;
+  const id=page.slice(8),r=store.db?.requests.find(v=>v.id===id);
+  open(id,professor?(store.me.roles.includes('team')&&r?.teamReview.professorId===store.me.id?'team':'professor'):store.role);
+  setPage(professor?'professor':'dashboard');
+ },[page]);
+ useEffect(()=>{
+  const id=new URLSearchParams(location.search).get('request'),key=store.me?.id+':'+id;
+  if(!id||!store.db||!store.me||linked.current===key)return;
+  const r=store.db.requests.find(v=>v.id===id&&store.me.roles.some(role=>visible(v,role,store.me.id)));
+  if(r){linked.current=key;open(id,professor?(r.teamReview.professorId===store.me.id&&store.me.roles.includes('team')?'team':'professor'):store.role);setPage(professor?'professor':'dashboard');}
+ },[store.db,store.me?.id,professor]);
+ if(store.live&&!store.session&&!store.loading||!store.live&&!demo)return <AuthPage live={store.live} onDemo={()=>setDemo(true)}/>;
+ if(store.loading)return <main role="status" className="p-16 text-center"><RefreshCw className="mx-auto mb-4 h-6 w-6 animate-spin text-brand"/>서비스를 불러오는 중…</main>;
+ if(!store.db||!store.me)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-bold">서비스를 불러오지 못했습니다</h1><ErrorText value={store.error}/><button type="button" className="btn primary" onClick={store.refresh}>다시 시도</button>{store.live&&<button type="button" className="btn secondary ml-3" onClick={()=>client.auth.signOut()}>로그아웃</button>}</main>;
+ if(store.live&&store.me.accountStatus!=='활성')return <main className="mx-auto max-w-xl space-y-5 p-8"><h1 className="text-2xl font-bold">교수 계정 승인 대기</h1><Note>이메일 인증을 완료했습니다. 관리자가 RC·학부·역할을 검증한 후 계정을 활성화합니다.</Note><p>현재 상태: {store.me.accountStatus}</p><button type="button" className="btn primary" onClick={store.refresh}>상태 새로고침</button><button type="button" className="btn secondary ml-2" onClick={()=>client.auth.signOut()}>로그아웃</button></main>;
+ const needs=store.role==='student'&&(!store.me.profileCompleted||!store.me.enrolledSemesters||!store.me.department);
+ const r=modal?.id?store.db.requests.find(v=>v.id===modal.id&&store.me.roles.some(role=>visible(v,role,store.me.id))):null;
+ return <><Layout store={store} page={needs?'profile':page} setPage={setPage} onExit={()=>setDemo(false)} onNew={()=>needs?(setPage('profile'),store.setNotice('학생 정보를 먼저 확인하세요.')):setModal({type:'form'})}><ErrorText value={store.error}/>
+ {needs||page==='profile'&&store.role==='student'?<ProfilePage key={store.me.id} store={store} onDone={()=>setPage('dashboard')}/>:<>
+ {(page==='professor'||page==='dashboard')&&professor&&<ProfessorPage store={store} onOpen={open}/>}
+ {page==='dashboard'&&!professor&&<RequestList key={store.me.id} store={store} onOpen={open}/>}
+ {page==='courses'&&<CoursesPage store={store}/>}
+ {page==='admin'&&store.role==='admin'&&<AdminPage store={store}/>}
+ {page==='guide'&&<GuidePage/>}
+ {page==='profile'&&professor&&<section className="panel max-w-2xl p-6"><h2 className="text-lg font-bold">교수 계정 정보</h2><dl className="mt-5 space-y-4">{Object.entries({'성명':store.me.name,'RC':store.me.rc,'학부':store.me.department||'자료 필요','공식 이메일':store.me.email||'미확인','고유 ID':store.me.id,'계정 상태':store.me.accountStatus}).map(([k,v])=><div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 break-all text-sm">{v}</dd></div>)}</dl><p className="mt-5 text-xs leading-6 text-muted">공식 소속·이메일·권한 변경은 관리자 확인을 거칩니다. 팀·강의 신청은 동일한 교수님 신청 현황 페이지에서 확인하세요.</p></section>}
+ </>}</Layout>
+ {modal?.type==='form'&&store.role==='student'&&!needs&&<RequestForm store={store} existing={r} onClose={()=>setModal(null)}/>}
+ {modal?.type==='detail'&&r&&<RequestDetail key={r.id+':'+modal.scope} store={store} request={r} scope={modal.scope} onClose={()=>setModal(null)} onEdit={()=>setModal({type:'form',id:r.id})}/>}
+ {store.notice&&<div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[80] flex w-[calc(100%-32px)] max-w-xl -translate-x-1/2 items-start gap-3 rounded border border-line bg-white p-4 shadow-lg"><p className="flex-1 text-sm leading-6">{store.notice}</p><button type="button" aria-label="알림 닫기" onClick={()=>store.setNotice('')}><X className="h-4 w-4"/></button></div>}</>;
+}
+</script>
+
+<script type="text/plain" data-file="supabase/migrations/004_unified_professor.sql">
+begin;
+create extension if not exists pgcrypto;
+create table if not exists public.att_settings(id boolean primary key default true check(id),data jsonb not null);
+create table if not exists public.att_directory(
+ id text primary key,name text not null,email text not null unique,rc text not null,
+ roles text[] not null check(roles <@ array['team','professor']::text[] and cardinality(roles)>0),
+ test boolean not null default false,metadata jsonb not null default '{}'
+);
+alter table public.att_directory add column if not exists metadata jsonb not null default '{}';
+create unique index if not exists att_directory_email_lower on public.att_directory(lower(email));
+create table if not exists public.att_profiles(
+ id uuid primary key references auth.users(id) on delete restrict,name text not null default '',
+ email text not null,email_verified boolean not null default false,roles text[] not null default array['student']::text[],
+ data jsonb not null default '{}',archives text[] not null default '{}',
+ account_status text not null default '활성',student_number text,directory_id text references public.att_directory(id)
+);
+alter table public.att_profiles add column if not exists account_status text not null default '활성';
+alter table public.att_profiles add column if not exists student_number text;
+alter table public.att_profiles add column if not exists directory_id text references public.att_directory(id);
+create unique index if not exists att_student_number_unique on public.att_profiles(student_number) where student_number is not null;
+create unique index if not exists att_profile_directory_unique on public.att_profiles(directory_id) where directory_id is not null;
+create table if not exists public.att_courses(id text primary key,professor_id uuid references public.att_profiles(id),data jsonb not null);
+create unique index if not exists att_course_section_unique on public.att_courses((data->>'year'),(data->>'semester'),upper(trim(data->>'code')),(data->>'section'));
+create table if not exists public.att_rc(id text primary key,data jsonb not null);
+create table if not exists public.att_majors(id text primary key,data jsonb not null);
+create table if not exists public.att_requests(
+ id uuid primary key,student_id uuid not null references public.att_profiles(id),team_id uuid not null references public.att_profiles(id),
+ revision int not null,document jsonb not null,updated_at timestamptz not null default now()
+);
+create table if not exists public.att_events(
+ id uuid primary key default gen_random_uuid(),at timestamptz not null default now(),
+ actor_id uuid references public.att_profiles(id),request_id uuid,action text not null,description text not null default ''
+);
+create table if not exists public.att_outbox(
+ id uuid primary key default gen_random_uuid(),at timestamptz not null default now(),
+ request_id uuid references public.att_requests(id),revision int not null default 0,target uuid not null references public.att_profiles(id),
+ target_role text not null,kind text not null,status text not null default '대기',attempts int not null default 0,
+ available_at timestamptz not null default now(),locked_at timestamptz,last_error text,
+ unique(request_id,revision,target,target_role,kind)
+);
+alter table public.att_outbox alter column request_id drop not null;
+create table if not exists public.att_registrations(
+ id uuid primary key default gen_random_uuid(),professor_id uuid not null references public.att_profiles(id),
+ course_id text not null,type text not null,data jsonb not null,status text not null default '검증 대기',
+ rejection_reason text,at timestamptz not null default now(),verified_at timestamptz,verified_by uuid
+);
+create unique index if not exists att_pending_registration_unique on public.att_registrations(professor_id,course_id) where status='검증 대기';
+create table if not exists public.att_profile_changes(
+ id uuid primary key default gen_random_uuid(),user_id uuid not null references public.att_profiles(id),
+ student_number text not null,status text not null default '검증 대기',at timestamptz not null default now()
+);
+create table if not exists public.att_challenges(
+ id uuid primary key default gen_random_uuid(),email text not null,kind text not null,professor_id text,actor_id uuid,
+ code_hash text not null,attempts int not null default 0,expires_at timestamptz not null,created_at timestamptz not null default now(),
+ verified_at timestamptz,consumed_at timestamptz
+);
+create index if not exists att_challenge_email_time on public.att_challenges(email,created_at desc);
+do $$
+declare t text;
+begin
+ foreach t in array array['att_settings','att_directory','att_profiles','att_courses','att_rc','att_majors','att_requests','att_events','att_outbox','att_registrations','att_profile_changes','att_challenges'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from anon,authenticated',t);
+ execute format('grant all on public.%I to service_role',t);
+ end loop;
+end $$;
+
+create or replace function public.att_handle_user()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare p att_directory;e jsonb;
+begin
+ if tg_op='INSERT' then
+  if coalesce(new.raw_app_meta_data->>'attendance_verified','')<>'true' then raise exception '서비스의 인증번호 회원가입을 이용하세요.';end if;
+  if new.raw_app_meta_data->>'attendance_kind'='professor' then
+   select * into p from att_directory where id=new.raw_app_meta_data->>'directory_id' and lower(email)=lower(new.email);
+   if not found then raise exception '등록된 교수 정보가 없습니다.';end if;
+   insert into att_profiles(id,name,email,email_verified,roles,data,account_status,directory_id)
+   values(new.id,p.name,new.email,true,p.roles,p.metadata||jsonb_build_object('rc',p.rc,'profileCompleted',true),'관리자 승인 대기',p.id);
+  else
+   e:=new.raw_app_meta_data->'attendance_enrollment';
+   if lower(split_part(new.email,'@',2))<>'handong.ac.kr' then raise exception '학교 이메일만 허용합니다.';end if;
+   if coalesce(e->>'studentNumber','')!~'^[0-9]{6,12}$' or trim(coalesce(e->>'department',''))='' or coalesce(e->>'enrolledSemesters','')!~'^(10|[1-9])$' then raise exception '학생 가입 정보를 확인하세요.';end if;
+   insert into att_profiles(id,name,email,email_verified,roles,student_number,data,account_status)
+   values(new.id,'',new.email,true,array['student'],e->>'studentNumber',
+    e||jsonb_build_object('profileCompleted',false,'firstMajorId','undecided','secondMajorId','none','major1','전공 미정','major2','해당 없음','createdAt',now()),'활성');
+  end if;
+ else update att_profiles set email=new.email,email_verified=new.email_confirmed_at is not null where id=new.id;
+ end if;
+ return new;
+end $$;
+drop trigger if exists att_auth_user on auth.users;
+create trigger att_auth_user after insert or update of email,email_confirmed_at on auth.users for each row execute function public.att_handle_user();
+
+create or replace function public.att_begin_challenge(p_id uuid,p_email text,p_kind text,p_professor text,p_actor uuid,p_hash text)
+returns void language plpgsql security definer set search_path=public as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended(lower(p_email),0));
+ if exists(select 1 from att_challenges where email=lower(p_email) and created_at>now()-interval '60 seconds') then raise exception '재발송은 60초 후 가능합니다.';end if;
+ if (select count(*) from att_challenges where email=lower(p_email) and created_at>now()-interval '1 hour')>=10 then raise exception '한 시간 후 다시 시도하세요.';end if;
+ update att_challenges set consumed_at=now() where email=lower(p_email) and consumed_at is null;
+ insert into att_challenges(id,email,kind,professor_id,actor_id,code_hash,expires_at) values(p_id,lower(p_email),p_kind,p_professor,p_actor,p_hash,now()+interval '5 minutes');
+end $$;
+create or replace function public.att_check_challenge(p_id uuid,p_hash text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare c att_challenges;
+begin
+ select * into c from att_challenges where id=p_id for update;
+ if not found or c.consumed_at is not null then return '{"ok":false,"message":"유효한 인증 요청이 아닙니다."}';end if;
+ if c.expires_at<=now() then return '{"ok":false,"message":"인증번호가 만료되었습니다."}';end if;
+ if c.attempts>=5 then return '{"ok":false,"message":"입력 횟수를 초과했습니다."}';end if;
+ if c.verified_at is not null then return '{"ok":true}';end if;
+ update att_challenges set attempts=attempts+1 where id=p_id;
+ if c.code_hash<>p_hash then return '{"ok":false,"message":"인증번호가 일치하지 않습니다."}';end if;
+ update att_challenges set verified_at=now() where id=p_id;return '{"ok":true}';
+end $$;
+create or replace function public.att_consume_challenge(p_id uuid,p_kind text,p_actor uuid)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare c att_challenges;
+begin
+ select * into c from att_challenges where id=p_id for update;
+ if not found or c.consumed_at is not null or c.verified_at is null or c.expires_at<=now()
+ or (p_kind='register' and c.kind not in ('student','professor'))
+ or (p_kind='emailChange' and (c.kind<>'emailChange' or c.actor_id is distinct from p_actor)) then raise exception '이메일 인증을 다시 완료하세요.';end if;
+ update att_challenges set consumed_at=now() where id=p_id;return to_jsonb(c);
+end $$;
+create or replace function public.att_can_read(d jsonb,u uuid)
+returns boolean language sql stable security definer set search_path=public as $$
+select exists(select 1 from att_profiles p where p.id=u and p.email_verified and p.account_status='활성' and (
+ 'admin'=any(p.roles) or d->>'studentId'=p.id::text
+ or 'team'=any(p.roles) and d#>>'{teamReview,professorId}'=p.id::text
+ or 'professor'=any(p.roles) and d#>>'{teamReview,status}'='승인 완료' and exists(select 1 from jsonb_array_elements(d->'reviews') v where v->>'professorId'=p.id::text)));
+$$;
+create or replace function public.att_reference(d jsonb,k text)
+returns boolean language sql immutable as $$
+select coalesce(d#>>'{manual,key}'=k,false) or coalesce(d#>>'{artifacts,original,key}'=k,false) or coalesce(d#>>'{artifacts,signed,key}'=k,false)
+ or exists(select 1 from jsonb_array_elements(coalesce(d->'evidence','[]')) f where f->>'key'=k)
+ or exists(select 1 from jsonb_array_elements(coalesce(d->'history','[]')) h where h#>>'{manual,key}'=k or h#>>'{artifacts,original,key}'=k or h#>>'{artifacts,signed,key}'=k or exists(select 1 from jsonb_array_elements(coalesce(h->'evidence','[]')) f where f->>'key'=k));
+$$;
+create or replace function public.att_file_visible(k text)
+returns boolean language sql stable security definer set search_path=public as $$select exists(select 1 from att_requests where att_reference(document,k) and att_can_read(document,auth.uid()));$$;
+create or replace function public.att_file_referenced(k text)
+returns boolean language sql stable security definer set search_path=public as $$select exists(select 1 from att_requests where att_reference(document,k));$$;
+create or replace function public.att_can_upload()
+returns boolean language sql stable security definer set search_path=public as $$
+select exists(select 1 from att_profiles where id=auth.uid() and email_verified and account_status='활성' and 'student'=any(roles) and coalesce((data->>'profileCompleted')::boolean,false));
+$$;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('evidence','evidence',false,10485760,array['application/pdf','image/jpeg','image/png'])
+on conflict(id) do update set public=false,file_size_limit=10485760,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists evidence_insert on storage.objects;
+drop policy if exists evidence_read on storage.objects;
+drop policy if exists evidence_delete_unsubmitted on storage.objects;
+drop policy if exists att_upload on storage.objects;
+drop policy if exists att_read on storage.objects;
+drop policy if exists att_delete on storage.objects;
+create policy att_upload on storage.objects for insert to authenticated with check(bucket_id='evidence' and (storage.foldername(name))[1]=auth.uid()::text and (storage.foldername(name))[2] in ('manual','evidence') and att_can_upload());
+create policy att_read on storage.objects for select to authenticated using(bucket_id='evidence' and (att_file_visible(name) or ((storage.foldername(name))[1]=auth.uid()::text and (storage.foldername(name))[2] in ('manual','evidence') and not att_file_referenced(name))));
+create policy att_delete on storage.objects for delete to authenticated using(bucket_id='evidence' and (storage.foldername(name))[1]=auth.uid()::text and (storage.foldername(name))[2] in ('manual','evidence') and not att_file_referenced(name));
+
+create or replace function public.att_commit_v3(p_actor uuid,p_action text,p_args jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare p att_profiles;r att_requests;d jsonb;v jsonb;views jsonb:='[]';decision text;target uuid;
+begin
+ select * into p from att_profiles where id=p_actor and email_verified and account_status='활성';
+ if not found then raise exception '활성 계정이 필요합니다.';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_args->>'id',0));
+ select * into r from att_requests where id=(p_args->>'id')::uuid for update;
+ if p_action='submit' then
+  if not 'student'=any(p.roles) or not coalesce((p.data->>'profileCompleted')::boolean,false) then raise exception '기본 정보를 완료하세요.';end if;
+  if r.id is not null and (r.student_id<>p.id or r.revision<>(p_args->>'revision')::int-1 or r.team_id::text<>p_args#>>'{teamReview,professorId}' or coalesce((r.document->>'withdrawn')::boolean,false)
+   or not (r.document#>>'{teamReview,status}' in ('검토 중','보완 요청') or exists(select 1 from jsonb_array_elements(r.document->'reviews') x where x->>'status'='보완 요청'))) then raise exception '수정할 수 없는 신청입니다.';end if;
+  if r.id is null and (p_args->>'revision')::int<>1 then raise exception '제출 차수를 확인하세요.';end if;
+  d:=p_args-'studentSignature';
+  insert into att_requests(id,student_id,team_id,revision,document) values((d->>'id')::uuid,p.id,(d#>>'{teamReview,professorId}')::uuid,(d->>'revision')::int,d)
+  on conflict(id) do update set document=excluded.document,revision=excluded.revision,updated_at=now();
+  update att_outbox set status='이전 제출본 · 종료' where request_id=(d->>'id')::uuid and status in ('대기','재시도');
+  insert into att_outbox(request_id,revision,target,target_role,kind) values((d->>'id')::uuid,(d->>'revision')::int,(d#>>'{teamReview,professorId}')::uuid,'team','팀교수 서명 승인 요청') on conflict do nothing;
+ else
+  if r.id is null or r.revision<>(p_args->>'revision')::int or coalesce((r.document->>'withdrawn')::boolean,false) then raise exception '신청 상태가 변경되었습니다.';end if;
+  d:=r.document;decision:=p_args->>'decision';
+  if p_action='team' then
+   if r.team_id<>p.id or not 'team'=any(p.roles) or d#>>'{teamReview,status}'<>'검토 중' then raise exception '담당 팀교수 검토 대상이 아닙니다.';end if;
+   if decision not in ('승인 완료','보완 요청','반려') then raise exception '결과를 확인하세요.';end if;
+   if decision='승인 완료' and (p_args#>>'{signed,key}' is null or coalesce(p_args->>'signature','')='') then raise exception '팀교수 서명이 필요합니다.';end if;
+   if decision<>'승인 완료' and trim(coalesce(p_args->>'feedback',''))='' then raise exception '검토 의견이 필요합니다.';end if;
+   d:=jsonb_set(d,'{teamReview}',d->'teamReview'||jsonb_build_object('status',decision,'feedback',p_args->>'feedback','signature',p_args->>'signature','signerName',p.name,'rc',p.data->>'rc','approvedAt',case when decision='승인 완료' then now() else null end));
+   if decision='승인 완료' then d:=jsonb_set(d,'{artifacts,signed}',p_args->'signed');end if;
+   for v in select value from jsonb_array_elements(d->'reviews') loop views:=views||jsonb_build_array(v||jsonb_build_object('status',case when decision='승인 완료' then '검토 중' else '전달 대기' end));end loop;
+   d:=jsonb_set(d,'{reviews}',views);
+   if decision='승인 완료' then
+    for target in select distinct (x->>'professorId')::uuid from jsonb_array_elements(views) x loop
+     insert into att_outbox(request_id,revision,target,target_role,kind) values(r.id,r.revision,target,'professor','서명본 수업별 확인 요청') on conflict do nothing;
+    end loop;
+   end if;
+  elsif p_action='course' then
+   if not 'professor'=any(p.roles) or d#>>'{teamReview,status}'<>'승인 완료' then raise exception '수업 확인 권한이 없습니다.';end if;
+   if decision not in ('확인 완료','보완 요청','반려') then raise exception '결과를 확인하세요.';end if;
+   if decision<>'확인 완료' and trim(coalesce(p_args->>'feedback',''))='' then raise exception '검토 의견이 필요합니다.';end if;
+   if not exists(select 1 from jsonb_array_elements(d->'reviews') x where x->>'courseId'=p_args->>'courseId' and x->>'professorId'=p.id::text and x->>'status'='검토 중') then raise exception '처리 대상 수업이 아닙니다.';end if;
+   for v in select value from jsonb_array_elements(d->'reviews') loop
+    if v->>'courseId'=p_args->>'courseId' and v->>'professorId'=p.id::text then v:=v||jsonb_build_object('status',decision,'feedback',p_args->>'feedback','updatedAt',now());end if;
+    views:=views||jsonb_build_array(v);
+   end loop;d:=jsonb_set(d,'{reviews}',views);
+  elsif p_action='withdraw' then
+   if r.student_id<>p.id or d#>>'{teamReview,status}'='반려' or exists(select 1 from jsonb_array_elements(d->'reviews') x where x->>'status'='반려') or
+   (d#>>'{teamReview,status}'='승인 완료' and not exists(select 1 from jsonb_array_elements(d->'reviews') x where x->>'status' not in ('확인 완료','승인 완료'))) then raise exception '취소할 수 없습니다.';end if;
+   d:=d||'{"withdrawn":true}'::jsonb;
+  else raise exception '지원하지 않는 작업입니다.';end if;
+  update att_requests set document=d||jsonb_build_object('updatedAt',now()),updated_at=now() where id=r.id;
+  insert into att_outbox(request_id,revision,target,target_role,kind) values(r.id,r.revision,r.student_id,'student',p_action||' · '||coalesce(decision,'신청 취소')||coalesce(' · '||(p_args->>'courseId'),'')) on conflict do nothing;
+ end if;
+ insert into att_events(actor_id,request_id,action,description) values(p.id,(p_args->>'id')::uuid,p_action,coalesce(decision,'문서 제출'));
+ return '{"ok":true}';
+end $$;
+
+create or replace function public.att_course_delete(p_actor uuid,p_id text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare p att_profiles;c att_courses;used boolean;
+begin
+ select * into p from att_profiles where id=p_actor and account_status='활성' and email_verified;
+ if not found or not ('professor'=any(p.roles) or 'admin'=any(p.roles)) then raise exception '교수 권한이 필요합니다.';end if;
+ select * into c from att_courses where id=p_id for update;
+ if not found or (c.professor_id<>p.id and not 'admin'=any(p.roles)) then raise exception '본인 강의만 삭제할 수 있습니다.';end if;
+ select exists(select 1 from att_requests where exists(select 1 from jsonb_array_elements(document->'reviews') v where v->>'courseId'=p_id)
+ or exists(select 1 from jsonb_array_elements(coalesce(document->'history','[]')) h where exists(select 1 from jsonb_array_elements(h->'reviews') v where v->>'courseId'=p_id))) into used;
+ if used then update att_courses set data=data||'{"isActive":false,"registrationStatus":"비활성화"}'::jsonb where id=p_id;
+ else delete from att_courses where id=p_id;end if;
+ update att_registrations set status='취소',rejection_reason='강의 삭제 또는 비활성화' where course_id=p_id and status='검증 대기';
+ insert into att_events(actor_id,action,description) values(p.id,'courseDelete',p_id||case when used then ' · 비활성화' else ' · 삭제' end);
+ return jsonb_build_object('archived',used);
+end $$;
+create or replace function public.att_course_decision(p_actor uuid,p_id uuid,p_approve boolean,p_reason text)
+returns void language plpgsql security definer set search_path=public as $$
+declare r att_registrations;d jsonb;
+begin
+ if not exists(select 1 from att_profiles where id=p_actor and 'admin'=any(roles) and account_status='활성') then raise exception '관리자 권한이 필요합니다.';end if;
+ select * into r from att_registrations where id=p_id for update;
+ if not found or r.status<>'검증 대기' then raise exception '대기 요청이 아닙니다.';end if;
+ if not p_approve and trim(coalesce(p_reason,''))='' then raise exception '반려 사유가 필요합니다.';end if;
+ if p_approve then
+  if not exists(select 1 from att_profiles where id=r.professor_id and account_status='활성' and 'professor'=any(roles)) then raise exception '활성 교수 계정이 아닙니다.';end if;
+  d:=r.data||jsonb_build_object('professorId',r.professor_id,'registrationStatus','등록 승인 완료','isActive',true);
+  insert into att_courses(id,professor_id,data) values(r.course_id,r.professor_id,d) on conflict(id) do update set professor_id=excluded.professor_id,data=excluded.data;
+ end if;
+ update att_registrations set status=case when p_approve then '승인 완료' else '반려' end,rejection_reason=p_reason,verified_at=now(),verified_by=p_actor where id=r.id;
+ insert into att_outbox(target,target_role,kind) values(r.professor_id,'professor','강의 요청 '||case when p_approve then '승인 완료' else '반려' end);
+end $$;
+create or replace function public.att_claim_mail()
+returns setof public.att_outbox language plpgsql security definer set search_path=public as $$
+begin
+ update att_outbox set status='재시도',locked_at=null where status='처리 중' and locked_at<now()-interval '10 minutes';
+ return query with q as(select id from att_outbox where status in ('대기','재시도') and attempts<5 and available_at<=now() order by at for update skip locked limit 20)
+ update att_outbox o set status='처리 중',attempts=o.attempts+1,locked_at=now() from q where o.id=q.id returning o.*;
+end $$;
+do $$
+declare p record;
+begin
+ for p in select oid::regprocedure as name from pg_proc where pronamespace='public'::regnamespace and proname in ('att_handle_user','att_begin_challenge','att_check_challenge','att_consume_challenge','att_commit_v3','att_course_delete','att_course_decision','att_claim_mail','att_can_read') loop
+ execute format('revoke all on function %s from public,anon,authenticated',p.name);
+ execute format('grant execute on function %s to service_role',p.name);
+ end loop;
+end $$;
+revoke all on function public.att_file_visible(text),public.att_file_referenced(text),public.att_can_upload() from public,anon;
+grant execute on function public.att_file_visible(text),public.att_file_referenced(text),public.att_can_upload() to authenticated;
+commit;
+</script>
+
+<script type="text/plain" data-file="supabase/functions/attendance-api/index.ts">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.8';
+import * as PDFLib from 'https://esm.sh/pdf-lib@1.17.1';
+import fontkit from 'https://esm.sh/@pdf-lib/fontkit@1.1.1';
+import {SETTINGS,RC,validateEnrollment,validateProfile,safeProfile,validateCourse,courseKey,validateRequest,buildRequest,visible,state,editable} from '../_shared/domain.js';
+import {prepareDocument,signDocument,digest} from '../_shared/pdf.js';
+const env=(k:string)=>Deno.env.get(k)||'',test=()=>env('TEST_MODE')==='true';
+function must(v:unknown,m:string):asserts v{if(!v)throw Error(m);}
+function check(q:any){if(q.error)throw Error(q.error.message);return q.data;}
+function profile(p:any){return {...p.data,id:p.id,name:p.name,email:p.email,emailVerified:p.email_verified,roles:p.roles,accountStatus:p.account_status,studentNumber:p.student_number||p.data?.studentNumber||''};}
+function mask(s:string){const [a,b]=s.split('@');return a.slice(0,2)+'***@'+b;}
+async function otpHash(id:string,code:string){
+ must(env('OTP_SECRET').length>=32,'인증 비밀값 설정이 필요합니다.');
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env('OTP_SECRET')),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return [...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(id+':'+code)))].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function code6(){const a=new Uint32Array(1),limit=Math.floor(4294967296/1000000)*1000000;do{crypto.getRandomValues(a);}while(a[0]>=limit);return String(a[0]%1000000).padStart(6,'0');}
+async function sendMail(to:string,subject:string,text:string,id:string){
+ must(env('RESEND_API_KEY')&&env('MAIL_FROM'),'메일 발송 설정이 필요합니다.');
+ const q=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env('RESEND_API_KEY'),'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env('MAIL_FROM'),to:[to],subject,text})});
+ must(q.ok,'이메일 발송에 실패했습니다.');
+}
+Deno.serve(async req=>{
+ const origin=env('APP_ORIGIN'),headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,x-client-info,content-type,x-cron-secret','Access-Control-Allow-Methods':'POST,OPTIONS','Content-Type':'application/json; charset=utf-8','Vary':'Origin'};
+ const reply=(d:unknown,status=200)=>new Response(JSON.stringify(d),{status,headers});
+ if(req.method==='OPTIONS')return new Response(null,{headers});
+ if(req.method!=='POST')return reply({error:'허용되지 않는 요청입니다.'},405);
+ if(req.headers.get('origin')&&req.headers.get('origin')!==origin)return reply({error:'허용되지 않은 출처입니다.'},403);
+ const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY')),runtime={PDFLib,fontkit},generated:string[]=[];
+ try{
+  const text=await req.text();must(new TextEncoder().encode(text).length<=2500000,'요청 크기가 너무 큽니다.');
+  const {action,args={}}=JSON.parse(text),cron=action==='dispatch'&&env('CRON_SECRET').length>=32&&req.headers.get('x-cron-secret')===env('CRON_SECRET');
+  let raw:any=null,me:any=null;
+  if(!['catalog','otpSend','otpVerify','register'].includes(action)&&!cron||action==='otpSend'&&args.kind==='emailChange'){
+   const auth=await db.auth.getUser((req.headers.get('authorization')||'').replace(/^Bearer /,''));
+   must(!auth.error&&auth.data.user,'로그인이 필요합니다.');
+   raw=check(await db.from('att_profiles').select('*').eq('id',auth.data.user!.id).single());me=profile(raw);
+   must(me.emailVerified,'이메일 인증이 필요합니다.');if(action!=='state')must(me.accountStatus==='활성','관리자 승인 후 이용하세요.');
+  }
+  const admin=me?.roles.includes('admin');
+  const sr=check(await db.from('att_settings').select('data').eq('id',true).maybeSingle());
+  const settings={...SETTINGS,...sr?.data,templateVersion:SETTINGS.templateVersion,allowAutoPdf:false,rcOptions:(sr?.data?.rcOptions||RC).filter((v:string)=>test()||v!=='로뎀 RC')};
+  const people=async()=>check(await db.from('att_profiles').select('*'));
+  const directory=async()=>check(await db.from('att_directory').select('*'));
+  const majors=async()=>check(await db.from('att_majors').select('data')).map((v:any)=>v.data);
+  const audit=async(description:string)=>check(await db.from('att_events').insert({actor_id:me?.id,action,description}));
+  if(action==='catalog'){
+   const ps=(await directory()).filter((p:any)=>(test()||!p.test)&&p.email);
+   return reply({rcOptions:settings.rcOptions,departments:[...new Set((await majors()).map((m:any)=>m.department))],professors:ps.map((p:any)=>({id:p.id,name:p.name,rc:p.rc,department:p.metadata.department||'',maskedEmail:mask(p.email),test:p.test}))});
+  }
+  if(action==='otpSend'){
+   must(['student','professor','emailChange'].includes(args.kind),'인증 유형을 확인하세요.');
+   let email='',professorId=null;
+   if(args.kind==='professor'){
+    const p=check(await db.from('att_directory').select('*').eq('id',args.professorId).single());
+    must(p&&(!p.test||test())&&p.email&&p.rc===args.rc&&p.metadata.department===args.department,'RC·학부·교수 정보를 확인하세요.');
+    email=p.email.toLowerCase();professorId=p.id;
+   }else{must(/^[A-Za-z0-9._+-]{1,64}$/.test(args.emailId||''),'학교 이메일 아이디만 입력하세요.');email=(args.emailId+'@handong.ac.kr').toLowerCase();}
+   must(!check(await db.from('att_profiles').select('id').ilike('email',email).maybeSingle()),'이미 가입한 이메일입니다.');
+   const id=crypto.randomUUID(),code=code6();
+   check(await db.rpc('att_begin_challenge',{p_id:id,p_email:email,p_kind:args.kind,p_professor:professorId,p_actor:me?.id||null,p_hash:await otpHash(id,code)}));
+   try{await sendMail(email,'공인출석계 이메일 인증번호',`인증번호: ${code}\n유효시간: 5분\n요청하지 않았다면 무시하세요.\n비공식 학생 프로젝트 인증입니다.`,`attendance-otp/${id}`);}
+   catch(e){await db.from('att_challenges').update({consumed_at:new Date().toISOString()}).eq('id',id);throw e;}
+   return reply({id,expiresAt:new Date(Date.now()+300000).toISOString(),resendAt:new Date(Date.now()+60000).toISOString()});
+  }
+  if(action==='otpVerify'){
+   must(/^\d{6}$/.test(args.code||''),'6자리 인증번호를 입력하세요.');
+   const q=check(await db.rpc('att_check_challenge',{p_id:args.challengeId,p_hash:await otpHash(args.challengeId,args.code)}));must(q.ok,q.message);return reply({ok:true});
+  }
+  if(action==='register'){
+   must(args.consent===true,'개인정보 처리 안내에 동의하세요.');
+   must(typeof args.password==='string'&&args.password.length>=12&&args.password.length<=128&&/[A-Za-z]/.test(args.password)&&/\d/.test(args.password),'비밀번호는 영문·숫자 12~128자입니다.');
+   const preview=check(await db.from('att_challenges').select('kind').eq('id',args.challengeId).single());
+   let enrollment:any=null;
+   if(preview.kind==='student'){
+    validateEnrollment(args.enrollment||{},settings.rcOptions);
+    enrollment={studentNumber:String(args.enrollment.studentNumber),department:args.enrollment.department.trim(),majorDepartment:args.enrollment.department.trim(),enrolledSemesters:Number(args.enrollment.enrolledSemesters),rc:args.enrollment.rc};
+    must(!check(await db.from('att_profiles').select('id').eq('student_number',enrollment.studentNumber).maybeSingle()),'이미 등록된 학번입니다.');
+   }
+   const c=check(await db.rpc('att_consume_challenge',{p_id:args.challengeId,p_kind:'register',p_actor:null}));
+   if(c.kind==='professor'){
+    const p=check(await db.from('att_directory').select('*').eq('id',c.professor_id).single());
+    must(p.email.toLowerCase()===c.email&&(!p.test||test()),'교수 명단이 변경되었습니다. 다시 인증하세요.');
+   }else must(c.email.endsWith('@handong.ac.kr')&&enrollment,'학교 이메일과 학생 가입 정보를 확인하세요.');
+   const q=await db.auth.admin.createUser({email:c.email,password:args.password,email_confirm:true,app_metadata:{attendance_verified:true,attendance_kind:c.kind,directory_id:c.professor_id,attendance_enrollment:enrollment},user_metadata:{consented_at:new Date().toISOString()}});
+   if(q.error)throw Error('가입하지 못했습니다. 중복 학번·이메일을 확인하고 다시 인증하세요.');return reply({ok:true});
+  }
+  if(action==='emailChange'){
+   must(me.roles.includes('student'),'학생 계정만 변경할 수 있습니다.');
+   const c=check(await db.rpc('att_consume_challenge',{p_id:args.challengeId,p_kind:'emailChange',p_actor:me.id}));
+   must(c.email.endsWith('@handong.ac.kr'),'학교 이메일만 허용합니다.');
+   const q=await db.auth.admin.updateUserById(me.id,{email:c.email,email_confirm:true});if(q.error)throw q.error;await audit('학교 이메일 재인증 변경');return reply({ok:true});
+  }
+  if(action==='state'){
+   const empty={me,settings,students:[],professors:[],courses:[],requests:[],mails:[],logs:[],archives:{},rc:[],majors:[],registrations:[],profileChanges:[]};
+   if(me.accountStatus!=='활성')return reply(empty);
+   const ps=await people(),all=check(await db.from('att_requests').select('*').order('updated_at',{ascending:false}));
+   const requests=all.map((v:any)=>v.document).filter((r:any)=>me.roles.some((role:string)=>visible(r,role,me.id))).map((r:any)=>{
+    if(admin||r.studentId===me.id||me.roles.includes('team')&&r.teamReview.professorId===me.id)return r;
+    return {...r,reviews:r.reviews.filter((v:any)=>v.professorId===me.id),history:[],studentSignature:undefined,teamReview:{...r.teamReview,signature:undefined}};
+   });
+   const professors=ps.filter((p:any)=>p.roles.some((r:string)=>['team','professor'].includes(r))&&(test()||p.data.rc!=='로뎀 RC')).map(profile).map((p:any)=>({...p,email:admin||p.id===me.id?p.email:''}));
+   if(admin)for(const p of await directory())if(!ps.some((v:any)=>v.directory_id===p.id))professors.push({...p.metadata,id:p.id,name:p.name,email:p.email,rc:p.rc,roles:p.roles,test:p.test,accountStatus:'미가입'});
+   return reply({...empty,students:admin?ps.filter((p:any)=>p.roles.includes('student')).map(profile):[],professors,requests,
+    courses:check(await db.from('att_courses').select('*')).filter((c:any)=>admin||c.professor_id===me.id||c.data.isActive!==false&&['공식 데이터 등록 완료','등록 승인 완료','교수님 직접 등록'].includes(c.data.registrationStatus)).map((c:any)=>c.data),
+    majors:await majors(),rc:admin?check(await db.from('att_rc').select('data')).map((v:any)=>v.data):[],archives:{[me.id]:raw.archives},
+    registrations:check(await db.from('att_registrations').select('*')).filter((v:any)=>admin||v.professor_id===me.id).map((v:any)=>({id:v.id,professorId:v.professor_id,courseId:v.course_id,name:v.data.name,type:v.type,data:v.data,status:v.status,rejectionReason:v.rejection_reason,at:v.at})),
+    mails:check(await db.from('att_outbox').select('*').order('at',{ascending:false}).limit(1000)).filter((m:any)=>admin||m.target===me.id).map((m:any)=>({id:m.id,target:m.target,requestId:m.request_id,revision:m.revision,kind:m.kind,status:m.status,at:m.at})),
+    logs:check(await db.from('att_events').select('*').order('at',{ascending:false}).limit(2000)).filter((l:any)=>admin||l.actor_id===me.id||requests.some((r:any)=>r.id===l.request_id)).map((l:any)=>({id:l.id,at:l.at,actor:ps.find((p:any)=>p.id===l.actor_id)?.name||'시스템',requestId:l.request_id,action:l.action,description:l.description})),
+    profileChanges:admin?check(await db.from('att_profile_changes').select('*')).map((v:any)=>({id:v.id,userId:v.user_id,name:ps.find((p:any)=>p.id===v.user_id)?.name,studentNumber:v.student_number,status:v.status})):[]
+   });
+  }
+  if(action==='profile'){
+   must(me.roles.includes('student'),'학생 계정만 수정할 수 있습니다.');
+   const ms=await majors(),professors=(await people()).map(profile);
+   validateProfile(args,{settings,majors:ms,professors});
+   if(me.profileCompleted)must(args.studentNumber===me.studentNumber,'학번 변경은 관리자 확인이 필요합니다.');
+   const data=safeProfile(args,ms);
+   check(await db.from('att_profiles').update({name:data.name,student_number:data.studentNumber,data:{...raw.data,...data,profileCompleted:true,profileCompletedAt:raw.data.profileCompletedAt||new Date().toISOString(),updatedAt:new Date().toISOString()}}).eq('id',me.id));
+   await audit('학생 기본 정보·팀교수 수정');return reply({ok:true});
+  }
+  if(action==='studentNumberRequest'){
+   must(me.roles.includes('student')&&/^\d{6,12}$/.test(args.studentNumber),'변경 학번을 확인하세요.');
+   check(await db.from('att_profile_changes').insert({user_id:me.id,student_number:args.studentNumber}));return reply({ok:true});
+  }
+  if(action==='profileDecision'){
+   must(admin,'관리자 권한이 필요합니다.');
+   const c=check(await db.from('att_profile_changes').select('*').eq('id',args.id).eq('status','검증 대기').single());
+   if(args.approve){const p=check(await db.from('att_profiles').select('data').eq('id',c.user_id).single());check(await db.from('att_profiles').update({student_number:c.student_number,data:{...p.data,studentNumber:c.student_number,updatedAt:new Date().toISOString()}}).eq('id',c.user_id));}
+   check(await db.from('att_profile_changes').update({status:args.approve?'승인 완료':'반려'}).eq('id',c.id));await audit('학번 변경 검증');return reply({ok:true});
+  }
+  if(action==='accountDecision'){
+   must(admin,'관리자 권한이 필요합니다.');const p=check(await db.from('att_profiles').select('*').eq('id',args.id).single());
+   must(p.directory_id&&p.email_verified&&p.roles.some((r:string)=>['team','professor'].includes(r)),'공식 교수 명단과 이메일 인증을 확인하세요.');
+   check(await db.from('att_profiles').update({account_status:args.approve?'활성':'반려'}).eq('id',p.id));await audit('교수 계정 검증');return reply({ok:true});
+  }
+  if(action==='courseDelete'||action==='courseDisable')return reply(check(await db.rpc('att_course_delete',{p_actor:me.id,p_id:args.id})));
+  if(action==='courseSave'||action==='claimCourse'){
+   must(admin||me.roles.includes('professor'),'교수 권한이 필요합니다.');
+   const old=check(await db.from('att_courses').select('*').eq('id',args.id).maybeSingle());
+   if(action==='claimCourse'){must(old,'개설 강의가 없습니다.');if(old.professor_id===me.id)return reply({ok:true});}
+   else{must(!old||admin||old.professor_id===me.id,'본인 강의만 수정할 수 있습니다.');validateCourse(args);}
+   const data:any=action==='claimCourse'?{...old.data}:Object.fromEntries(['id','year','semester','category','department','categoryName','major','code','name','englishName','credits','section','room','times','englishLecture','note'].map(k=>[k,args[k]??'']));
+   data.professorId=admin?args.professorId:me.id;data.id=args.id;
+   const owner=check(await db.from('att_profiles').select('*').eq('id',data.professorId).single());must(owner.roles.includes('professor')&&owner.account_status==='활성','활성 담당 교수를 선택하세요.');
+   must(!check(await db.from('att_courses').select('*')).some((c:any)=>c.id!==data.id&&courseKey(c.data)===courseKey(data)),'동일 학년도·학기·코드·분반이 있습니다.');
+   if(test()&&me.rc==='로뎀 RC')check(await db.from('att_courses').upsert({id:data.id,professor_id:me.id,data:{...data,isActive:true,isTest:true,registrationStatus:'교수님 직접 등록'}}));
+   else check(await db.from('att_registrations').insert({professor_id:data.professorId,course_id:data.id,type:action==='claimCourse'?'담당 강의 추가':old?'강의 정보 수정':'신규 강의 등록',data}));
+   await audit('강의 생성·수정 요청');return reply({ok:true});
+  }
+  if(action==='registrationDecision'){
+   must(admin,'관리자 권한이 필요합니다.');check(await db.rpc('att_course_decision',{p_actor:me.id,p_id:args.id,p_approve:Boolean(args.approve),p_reason:String(args.reason||'')}));return reply({ok:true});
+  }
+  if(['submit','team','course','withdraw'].includes(action)){
+   const old=args.id?check(await db.from('att_requests').select('*').eq('id',args.id).maybeSingle()):null;
+   const get=async(key:string)=>check(await db.storage.from('evidence').download(key));
+   const put=async(key:string,bytes:Uint8Array)=>{check(await db.storage.from('evidence').upload(key,bytes,{contentType:'application/pdf',upsert:false}));generated.push(key);};
+   async function verifyFile(m:any,kind:string){
+    must(m&&typeof m.key==='string'&&m.key.startsWith(`${me.id}/${kind}/`),'본인이 업로드한 파일만 제출할 수 있습니다.');
+    const b=await get(m.key);must(b.size>0&&b.size<=10485760,'파일 크기를 확인하세요.');
+    const a=new Uint8Array(await b.slice(0,8).arrayBuffer()),pdf=a[0]===37&&a[1]===80&&a[2]===68&&a[3]===70,png=a[0]===137&&a[1]===80&&a[2]===78&&a[3]===71,jpg=a[0]===255&&a[1]===216&&a[2]===255;
+    must(kind==='manual'?pdf:pdf||png||jpg,'파일 형식을 확인하세요.');
+    return {key:m.key,name:String(m.name||'첨부파일').slice(0,240),mime:pdf?'application/pdf':png?'image/png':'image/jpeg',size:b.size,kind,hash:await digest(await b.arrayBuffer())};
+   }
+   let payload:any;
+   if(action==='submit'){
+    must(me.roles.includes('student')&&me.profileCompleted&&me.enrolledSemesters&&me.department,'학생 기본 정보를 완료하세요.');
+    if(args.id)must(old&&old.student_id===me.id&&old.revision===args.revision&&editable(old.document)&&old.team_id===args.teamId,'현재 수정할 수 없는 신청입니다.');
+    const source={settings,professors:(await people()).map(profile),courses:check(await db.from('att_courses').select('data')).map((v:any)=>v.data)};
+    validateRequest(args,me,source);payload=buildRequest(args,me,source,old?.document);
+    payload.manual=await verifyFile(args.manual,'manual');payload.evidence=[];for(const f of args.evidence)payload.evidence.push(await verifyFile(f,'evidence'));
+    const p=await prepareDocument(payload,await (await get(payload.manual.key)).arrayBuffer(),runtime);
+    const key=`${me.id}/original/${payload.id}-v${payload.revision}-${crypto.randomUUID()}.pdf`;await put(key,p.bytes);
+    payload.signatureTarget=p.target;payload.artifacts.original={key,name:`${payload.id}_v${payload.revision}_original.pdf`,hash:p.hash,mime:'application/pdf'};
+   }else{
+    must(old&&old.revision===args.revision,'신청 상태가 변경되었습니다.');
+    payload={id:args.id,revision:args.revision,courseId:args.courseId,decision:args.decision,feedback:String(args.feedback||'').trim()};must(payload.feedback.length<=2000,'의견은 2,000자 이하입니다.');
+    if(action==='team'&&args.decision==='승인 완료'){
+     must(me.roles.includes('team')&&old.team_id===me.id&&old.document.teamReview.status==='검토 중','담당 팀교수 검토 대상이 아닙니다.');
+     must(typeof args.signature==='string'&&args.signature.length<1000000&&/^data:image\/png;base64,/.test(args.signature),'팀교수 직접 서명이 필요합니다.');
+     const f=old.document.artifacts.original,b=await (await get(f.key)).arrayBuffer();must(await digest(b)===f.hash,'원본 PDF 무결성 검사 실패');
+     const p=await signDocument(b,old.document.signatureTarget,args.signature,me.name,new Date().toISOString(),runtime);
+     const key=`${me.id}/team-signed/${old.id}-v${old.revision}-${crypto.randomUUID()}.pdf`;await put(key,p.bytes);
+     payload.signature=args.signature;payload.signed={key,name:`${old.id}_v${old.revision}_team_signed.pdf`,hash:p.hash,mime:'application/pdf'};
+    }
+   }
+   return reply(check(await db.rpc('att_commit_v3',{p_actor:me.id,p_action:action,p_args:payload})));
+  }
+  if(action==='archive'||action==='restore'){
+   let archives:any[]=[];
+   if(action==='archive'){
+    must(Array.isArray(args.ids)&&args.ids.length<=1000,'선택 개수를 확인하세요.');
+    const rows=check(await db.from('att_requests').select('document').in('id',args.ids));must(rows.length===args.ids.length,'신청서를 확인하세요.');
+    for(const q of rows)must(me.roles.some((role:string)=>visible(q.document,role,me.id))&&['최종 확인 완료','반려','신청 취소'].includes(state(q.document)),'완료·반려·취소 내역만 숨길 수 있습니다.');
+    archives=[...new Set([...raw.archives,...args.ids])];
+   }check(await db.from('att_profiles').update({archives}).eq('id',me.id));return reply({ok:true});
+  }
+  if(action==='dispatch'){must(admin||cron,'발송 권한이 필요합니다.');return reply(await dispatch(db));}
+  must(admin,'관리자 권한이 필요합니다.');
+  if(action==='assign'){
+   const s=check(await db.from('att_profiles').select('*').eq('id',args.studentId).single());
+   if(args.teamId){const p=check(await db.from('att_profiles').select('*').eq('id',args.teamId).single());must(p.roles.includes('team')&&p.account_status==='활성'&&p.data.rc===s.data.rc,'동일 RC의 활성 팀교수를 선택하세요.');}
+   check(await db.from('att_profiles').update({data:{...s.data,teamId:args.teamId}}).eq('id',s.id));return reply({ok:true});
+  }
+  if(action==='settings'){
+   must(Array.isArray(args.reasons)&&args.reasons.length===10&&new Set(args.reasons.map((r:any)=>r.code)).size===10&&args.reasons.every((r:any)=>/^\d$/.test(r.code)&&r.description?.trim()),'제0~9호 사유를 확인하세요.');
+   check(await db.from('att_settings').upsert({id:true,data:{...settings,reasons:args.reasons,allowAutoPdf:false}}));await audit('사유 규정 수정');return reply({ok:true});
+  }
+  if(action==='import'){
+   must(Array.isArray(args.rows)&&args.rows.length>0&&args.rows.length<=5000,'등록 행 수를 확인하세요.');
+   if(args.kind==='professors'){
+    const rows=args.rows.map((r:any)=>{
+     must(r.id&&r.name&&r.rc&&r.department&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)&&r.roles?.length&&r.roles.every((v:string)=>['team','professor'].includes(v)),'교수 필수 정보·권한을 확인하세요.');
+     return {id:r.id,name:r.name,email:r.email.toLowerCase(),rc:r.rc,roles:r.roles,test:Boolean(r.test),metadata:{department:r.department,extension:r.extension,office:r.office,headMaster:r.headMaster,imageSource:r.imageSource,officialSource:r.officialSource,verifiedAt:r.verifiedAt}};
+    });check(await db.from('att_directory').upsert(rows));
+   }else if(args.kind==='majors'){
+    must(args.rows.every((r:any)=>r.id&&r.department&&r.name&&/^https:\/\//.test(r.sourceUrl)&&r.verifiedAt),'학부·전공·공식 출처·확인 날짜가 필요합니다.');
+    check(await db.from('att_majors').upsert(args.rows.map((r:any)=>({id:r.id,data:r}))));
+   }else if(args.kind==='rc')check(await db.from('att_rc').upsert(args.rows.map((r:any)=>({id:r.id,data:r}))));
+   else if(args.kind==='courses'){
+    const ps=await people();must(args.rows.every((r:any)=>r.id&&r.code&&r.name&&r.section&&r.year&&r.semester&&ps.some((p:any)=>p.id===r.professorId&&p.roles.includes('professor'))),'강의 필수 정보와 교수 UUID를 확인하세요.');
+    check(await db.from('att_courses').upsert(args.rows.map((r:any)=>({id:r.id,professor_id:r.professorId,data:r}))));
+   }else throw Error('등록 종류를 확인하세요.');
+   await audit(`${args.kind} ${args.rows.length}건 등록`);return reply({ok:true});
+  }
+  throw Error('지원하지 않는 작업입니다.');
+ }catch(e){if(generated.length)await db.storage.from('evidence').remove(generated).catch(()=>{});return reply({error:e instanceof Error?e.message:'요청 처리 실패'},400);}
+});
+async function dispatch(db:any){
+ const production=env('MAIL_MODE')==='production'&&env('SCHOOL_APPROVED')==='true';must(production||env('TEST_MAIL_TO'),'테스트 수신 주소가 필요합니다.');
+ const jobs=check(await db.rpc('att_claim_mail'));let sent=0,failed=0;
+ for(const j of jobs){
+  try{
+   if(j.request_id){const r=check(await db.from('att_requests').select('revision,document').eq('id',j.request_id).single());if(r.revision!==j.revision||r.document.withdrawn){check(await db.from('att_outbox').update({status:'이전 제출본 · 종료',locked_at:null}).eq('id',j.id));continue;}}
+   const p=check(await db.from('att_profiles').select('*').eq('id',j.target).single());must(p.email_verified&&p.account_status==='활성','활성 수신 계정이 필요합니다.');
+   const link=env('APP_ORIGIN')+(j.request_id?'/?request='+encodeURIComponent(j.request_id):'/');
+   await sendMail(production?p.email:env('TEST_MAIL_TO'),(production?'':'[테스트] ')+'공인출석계 알림',`${j.kind}\n\n로그인 후 확인하세요.\n${link}\n\nPDF와 민감한 증빙자료는 이메일에 첨부하지 않습니다.`,`attendance-notification/${j.id}`);
+   check(await db.from('att_outbox').update({status:production?'발송 완료':'테스트 주소 발송 완료',locked_at:null,last_error:null}).eq('id',j.id));sent++;
+  }catch(e){await db.from('att_outbox').update({status:j.attempts>=5?'재시도 한도 초과':'재시도',locked_at:null,last_error:e instanceof Error?e.message:'발송 실패',available_at:new Date(Date.now()+60000*2**j.attempts).toISOString()}).eq('id',j.id);failed++;}
+ }return {sent,failed};
+}
+</script>
+
+<script type="text/plain" data-file="supabase/config.toml">
+project_id = "handong-attendance"
+[functions.attendance-api]
+verify_jwt = false
+</script>
+
+<script type="text/plain" data-file="src/tests/domain.test.js">
+import {describe,it,expect} from 'vitest';
+import {validateEnrollment,validateProfile,validateRequest,buildRequest,visible,state,courseKey,SETTINGS} from '../lib/domain.js';
+describe('회원가입·통합 교수 페이지·서명 규칙',()=>{
+ const enrollment={studentNumber:'22601432',department:'전공 미정',enrolledSemesters:4,rc:'카이퍼 RC'};
+ it('등록 학기 수 1~10을 허용한다',()=>{for(let n=1;n<=10;n++)expect(()=>validateEnrollment({...enrollment,enrolledSemesters:n},['카이퍼 RC'])).not.toThrow();});
+ it('0·11학기 및 미선택은 차단한다',()=>{for(const n of [0,11,''])expect(()=>validateEnrollment({...enrollment,enrolledSemesters:n},['카이퍼 RC'])).toThrow();});
+ it('가입 시 이름이나 전공을 요구하지 않는다',()=>expect(()=>validateEnrollment(enrollment,['카이퍼 RC'])).not.toThrow());
+ it('다른 RC의 팀교수 배정을 차단한다',()=>expect(()=>validateProfile({...enrollment,name:'김민준',firstMajorId:'undecided',secondMajorId:'none',teamId:'t'},{settings:SETTINGS,majors:[],professors:[{id:'t',rc:'토레이 RC',roles:['team'],accountStatus:'활성'}]})).toThrow());
+ it('팀·강의 화면은 같아도 전달 권한은 독립적이다',()=>{
+ const r={studentId:'s',teamReview:{professorId:'p',status:'검토 중'},reviews:[{professorId:'p',status:'전달 대기'}]};
+ expect(visible(r,'team','p')).toBe(true);expect(visible(r,'professor','p')).toBe(false);
+ r.teamReview.status='승인 완료';expect(visible(r,'professor','p')).toBe(true);
+ });
+ it('학생 서명 없이 제0호 신청을 검증한다',()=>{
+ const s={id:'s',name:'김민준',profileCompleted:true};
+ const db={settings:SETTINGS,professors:[{id:'t',name:'정수빈',rc:'카이퍼 RC',roles:['team'],accountStatus:'활성'}],courses:[{id:'c',name:'기초통계학',professorId:'p',year:'2026',semester:'2학기',registrationStatus:'등록 승인 완료'}]};
+ const f={year:'2026',semester:'2학기',rc:'카이퍼 RC',teamId:'t',reasonCode:'0',note:'허가받은 학술 행사 참가',start:'2026-12-02',end:'2026-12-02',classes:[{courseId:'c',dates:'2026-12-02'}],manual:{key:'m'},evidence:[{key:'e'}]};
+ expect(()=>validateRequest(f,s,db)).not.toThrow();expect(buildRequest(f,s,db)).not.toHaveProperty('studentSignature');
+ expect(()=>validateRequest({...f,start:'2026-02-30'},s,db)).toThrow();
+ });
+ it('전 수업 확인 후에만 완료한다',()=>{
+ const r={teamReview:{status:'승인 완료'},reviews:[{status:'확인 완료'},{status:'검토 중'}]};expect(state(r)).toBe('수업별 확인 중');r.reviews[1].status='확인 완료';expect(state(r)).toBe('최종 확인 완료');
+ });
+ it('강의 분반 고유 키를 정규화한다',()=>expect(courseKey({year:'2026',semester:'2학기',code:' cs101 ',section:'01'})).toBe('2026|2학기|CS101|01'));
+});
+</script>
+
+<script type="text/plain" data-file="README.md">
+# 한동대학교 공인출석계 통합 개발판 3.2
+
+## 이번 변경
+- 교수 페이지 하나에서 왼쪽 팀 학생 / 오른쪽 강의 학생 목록 표시.
+- 좁은 화면은 팀 목록 다음 강의 목록 순서로 표시.
+- 학생 서명 제거, 팀교수 PDF 내부 서명 필수 유지.
+- 로그인 버튼 아래 회원가입.
+- 가입 유형 먼저 선택.
+- 학생 가입: 학교 이메일 인증, 학번, 학부, 등록 학기 수 1~10, RC, 비밀번호, 동의.
+- 학생 이름과 담당 팀교수는 로그인 후 내 정보에서 확인.
+- 가입 정보를 DB에 저장하고 최초 기본 정보 화면에 자동 표시.
+- 내 정보에서 학부·학기·RC·팀교수·전공 수정.
+- 학번은 관리자 변경 요청, 이메일은 재인증.
+- 교수 가입: RC → 학부 → 등록 명단의 본인 → 공식 이메일 인증.
+- 교수의 강의 생성·수정·삭제 지원.
+- 신청 이력이 있는 강의 삭제는 비활성화.
+- 이전 학생 스냅샷·PDF·서명·처리 이력 보존.
+
+## 실행
+Node.js 20.19 이상 또는 22.12 이상 권장.
+
+npm install
+npm run dev
+npm test
+npm run build
+
+환경변수가 없으면 실제 인증과 구분되는 로컬 시연입니다.
+실제 진료자료나 개인정보를 로컬 시연에 입력하지 마세요.
+
+## 파일 구조
+src/pages: 로그인, 내 정보, 교수 통합 신청 화면, 신청 폼, 상세, 강의, 관리자, 안내.
+src/components: 공통 UI, 두 종류의 신청 목록, PDF, 첨부 미리보기, 팀교수 서명.
+src/services: 로컬 저장소, 파일, API, PDF.
+src/styles/index.css: 공통 CSS.
+supabase/functions: 인증·가입·서버 권한·문서 처리·메일.
+supabase/migrations: 데이터베이스 및 비공개 파일 정책.
+
+## 기존 자료
+기존 localStorage 키 handong-attendance-local-v4 및 IndexedDB를 유지합니다.
+등록 학기 수가 없던 학생은 로그인 후 내 정보 확인으로 이동합니다.
+학년이나 학번으로 등록 학기 수를 추정하지 않습니다.
+기존 PDF의 학생 서명을 삭제하거나 문서를 변조하지 않습니다.
+새 신청·재제출에서는 학생 서명을 수집하지 않습니다.
+
+기존 Supabase를 사용했다면 백업 후 개발 환경에서 004 SQL을 먼저 검토하세요.
+기존 분반·대기 강의 요청의 중복이 있으면 고유 인덱스 적용 전 정리해야 합니다.
+마이그레이션과 서버 함수, _shared 파일을 함께 배포하세요.
+기존 원본·서명 파일은 삭제하지 않습니다.
+
+## Supabase 설정
+1. SQL Editor에서 migrations/004_unified_professor.sql 실행.
+2. seed.sql 실행.
+3. Authentication Site URL 설정.
+4. .env.example을 .env.local로 복사.
+5. 공개 URL·anon 키만 프런트엔드에 입력.
+
+VITE_SUPABASE_URL=https://실제프로젝트참조값.supabase.co
+VITE_SUPABASE_ANON_KEY=실제공개anon키
+
+서비스 역할 키와 비밀값을 프런트엔드에 넣지 마세요.
+
+supabase link --project-ref 실제프로젝트참조값
+supabase functions deploy attendance-api --no-verify-jwt
+
+공개 인증 API 때문에 verify_jwt=false를 사용하나,
+보호 작업은 함수 내부에서 getUser·활성 계정·역할을 검증합니다.
+클라이언트 테이블 직접 접근은 차단합니다.
+
+supabase secrets set APP_ORIGIN=https://실제서비스주소
+supabase secrets set OTP_SECRET=32자이상의암호학적무작위비밀값
+supabase secrets set RESEND_API_KEY=실제발송키
+supabase secrets set MAIL_FROM="공인출석계 <attendance@인증한도메인>"
+supabase secrets set TEST_MODE=true
+supabase secrets set MAIL_MODE=test
+supabase secrets set TEST_MAIL_TO=동의받은테스트수신주소
+supabase secrets set CRON_SECRET=32자이상의별도무작위비밀값
+
+APP_ORIGIN 끝에 /를 붙이지 않습니다.
+가입 OTP는 실제 가입 주소로 보내고, 일반 알림은 테스트 수신 주소로 제한합니다.
+인증번호 5분·재발송 60초·최대 입력 5회·주소별 시간당 발송 제한을 적용합니다.
+인증번호는 HMAC 해시만 저장합니다.
+학교 도메인·학번 고유값·교수 명단 ID를 서버에서도 검사합니다.
+추가 IP 제한·CAPTCHA·메일 남용 방지는 운영 전 설정해야 합니다.
+
+## 최초 관리자
+정상 학교 이메일 가입을 마친 사용자 UUID만 직접 확인하여 지정합니다.
+
+update public.att_profiles
+set roles=array['admin']::text[]
+where id='확인한-auth-users-UUID';
+
+## 공식 데이터
+교수진 원본 이미지 6개 및 실제 학부·전공·개설 강의 자료가 필요합니다.
+화면에서 학부 직접 입력은 가능하지만 공식 명단 확인을 뜻하지 않습니다.
+관리자 CSV 양식으로 명단·출처·확인 날짜를 등록하세요.
+교수 이메일을 이름으로 추정하지 않습니다.
+등록 데이터 이메일 확인과 실제 소유 인증은 다릅니다.
+RC·학부·교수 선택 시 서버 디렉터리 이메일로만 OTP를 발송합니다.
+교수 계정은 관리자 승인 전 기능을 사용할 수 없습니다.
+역할은 기존 team/professor 코드로 유지하되 교수 페이지는 하나입니다.
+
+로뎀 RC / 이예찬 / TEST-PROF-001
+22100541@handong.ac.kr
+테스트 전용이며 실제 이메일 인증·관리자 승인을 생략하지 않습니다.
+테스트 명단은 TEST_MODE=true일 때만 표시합니다.
+같은 이메일로 학생·교수를 시험하려면 별도 개발 프로젝트를 사용하세요.
+
+## 강의
+교수는 본인 강의만 관리합니다.
+운영 모드에서는 생성·수정·담당 변경이 관리자 검증 대기로 저장됩니다.
+승인 강의만 학생 수업 선택 목록에 반영합니다.
+로컬 및 테스트 모드의 로뎀 계정 강의는 즉시 반영합니다.
+본인 강의 삭제는 서버 RPC로 검증합니다.
+신청 이력이 있으면 비활성화하고 없으면 강의 테이블에서 삭제합니다.
+동일 학년도·학기·과목코드·분반 중복을 차단합니다.
+강의 데이터가 변경되어도 과거 신청서의 수업 스냅샷은 유지합니다.
+
+## PDF·파일
+학생 서명은 필요하지 않습니다.
+직접 첨부 원문, 제출용 부속 페이지 포함 원본, 팀교수 서명본은 분리 보관합니다.
+팀교수 서명본은 서버가 원본 해시 확인 후 생성합니다.
+비공개 evidence 버킷:
+학생UUID/manual
+학생UUID/evidence
+학생UUID/original
+교수UUID/team-signed
+
+원본 PDF와 증빙을 이메일에 첨부하지 않습니다.
+학생 본인, 담당 팀교수, 팀 승인 후 해당 수업 교수, 관리자의 접근을 검사합니다.
+해시 및 이미지 서명은 인증서 기반 법적 전자서명이나 악성코드 검사를 대신하지 않습니다.
+학생은 보완 요청이나 승인 전 검토 상태에서만 새 버전으로 수정합니다.
+
+## 메일 발송 예약
+1~5분마다 서버 예약 작업에서 다음 엔드포인트를 호출하세요.
+내부 알림은 DB에 저장되고 프런트엔드는 12초 간격으로 갱신합니다.
+
+POST https://프로젝트참조값.supabase.co/functions/v1/attendance-api
+Content-Type: application/json
+x-cron-secret: 서버비밀값
+
+{"action":"dispatch","args":{}}
+
+발송 선점·최대 5회 재시도·교수별 중복 키·Resend idempotency 키를 사용합니다.
+모든 장애 상황의 영구 exactly-once를 보장하지 않습니다.
+
+학교 승인과 참여자 동의 후:
+MAIL_MODE=production
+SCHOOL_APPROVED=true
+TEST_MODE=false
+
+## 배포 및 검증
+npm run build 후 dist를 HTTPS 호스팅에 배포하세요.
+PWA는 정적 자원만 캐시하고 민감 API·PDF·증빙은 런타임 캐시하지 않습니다.
+단위 테스트는 포함했지만 이 대화에서 실행하지 않았습니다.
+실제 이메일 수신·두 기기 공유·동시 승인·파일 권한·백업 복원은 별도 검증해야 합니다.
+운영 전 MFA, 개인정보 보유·파기, 파일 격리, 의존성 보안 점검, 감사 기록 정책이 필요합니다.
+HISNet 직접 연동·TA 기능·공식 출석 변경·교무팀 결재권은 구현하지 않습니다.
+</script>
+
+<script type="text/plain" data-file="docs/검증목록.md">
+# 실제 실행 결과를 기록할 검증 목록
+
+이 문서는 테스트 완료 보고서가 아닙니다.
+
+## 교수 통합 화면
+- 한 페이지 왼쪽 팀 학생, 오른쪽 강의 학생 표시
+- 모바일 팀 목록 다음 강의 목록 표시
+- 두 목록 검색·상태·선택이 독립적
+- 역할이 없는 영역은 안내만 표시
+- 팀교수 승인 전 강의 영역에 신청 비노출
+- 같은 교수의 팀 승인 후 강의 영역에 자동 등장
+- 다른 강의 확인 상태에 영향 없이 수업별 확인
+
+## 회원가입
+- 학생·교수 유형 먼저 선택
+- 로그인 아래 회원가입 표시
+- 학교 이메일 아이디만 입력
+- 서버 다른 도메인 차단
+- 실제 OTP 수신·5분 만료·60초 재발송·5회 제한
+- 중복 이메일·학번 DB 차단
+- 학생 가입 시 학번·학부·1~10학기·RC 저장
+- 이름·세부 전공은 가입 필수 아님
+- 교수 가입 RC·학부 선택 및 본인 명단 필터
+- 교수 ID 기준 공식 이메일 조회
+- 브라우저 이메일 변경 조작 무시
+- 교수 관리자 승인 전 기능 제한
+
+## 내 정보
+- 가입 정보 자동 입력
+- 이름·학부·학기·RC 수정
+- RC 변경 시 이전 팀교수 선택 해제
+- 같은 RC의 활성 팀교수만 선택
+- 학번은 관리자 확인 후 변경
+- 학교 이메일 재인증 후 변경
+- 과거 신청 스냅샷 불변
+- 다른 기기에서도 저장 정보 유지
+
+## 강의
+- 본인 강의 생성·수정·삭제
+- 타인 강의 수정·삭제 API 차단
+- 복수 시간·분반·교양·전공 선택
+- 강의 중복 키 검증
+- 관리자 생성·수정 요청 승인·반려
+- 승인 강의 학생 선택 반영
+- 신청 없는 강의 삭제
+- 신청 있는 강의 비활성화
+- 이전 신청 수업 정보 유지
+
+## 신청·서명·문서
+- 학생 서명 입력·검증 없음
+- 학생 서명 없이 제출·재제출
+- 복수 수업·제0호·날짜 유효성
+- 공인출석계 PDF와 증빙 구분
+- 복수 첨부·드래그·삭제·미리보기·다운로드
+- 원문 PDF 보존·한글 부속 페이지 생성
+- 팀교수만 직접 서명
+- 팀교수 서명 없으면 승인 불가
+- 실제 PDF 내부 서명 위치 확인
+- 원본·서명본 각각 보존
+- 보완 새 버전과 이전 문서 보존
+- 수업별 확인·전체 최종 완료
+- 동시 제출·중복 승인 경쟁 검증
+- 권한 없는 비공개 파일 접근 차단
+- 실제 메일 링크 로그인·권한 검사
+- 중복 이메일·재시도·예약 발송
+- 다른 기기 자료 조회
+- 백업·복원·개인정보 정책 검증
+</script>
+
+<script type="text/babel">
+    // Lucide 아이콘 컴포넌트 헬퍼
+    const createLucideIcon = (iconName) => {
+      return ({ className = '', size = 24, strokeWidth = 2, ...props }) => {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current && typeof lucide !== 'undefined' && lucide[iconName]) {
+            ref.current.innerHTML = '';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const iconNode = lucide.createElement(lucide[iconName]);
+            svg.innerHTML = iconNode.innerHTML;
+            Array.from(iconNode.attributes).forEach(attr => {
+              svg.setAttribute(attr.name, attr.value);
+            });
+            if (className) svg.setAttribute('class', className);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            svg.setAttribute('stroke-width', strokeWidth);
+            ref.current.appendChild(svg);
+          }
+        }, [className, size, strokeWidth]);
+        return React.createElement('span', {
+          ref,
+          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+          ...props
+        });
+      };
+    };
+    const Info = createLucideIcon('Info');
+    const X = createLucideIcon('X');
+    const Folder = createLucideIcon('Folder');
+    const Clock = createLucideIcon('Clock');
+    const CheckCircle = createLucideIcon('CheckCircle');
+    const RefreshCw = createLucideIcon('RefreshCw');
+    const Plus = createLucideIcon('Plus');
+    const Minus = createLucideIcon('Minus');
+    const Download = createLucideIcon('Download');
+    const ArrowRight = createLucideIcon('ArrowRight');
+    const User = createLucideIcon('User');
+    const Briefcase = createLucideIcon('Briefcase');
+    const Mail = createLucideIcon('Mail');
+    const Home = createLucideIcon('Home');
+    const Database = createLucideIcon('Database');
+    const Layers = createLucideIcon('Layers');
+    const File = createLucideIcon('File');
+    const Menu = createLucideIcon('Menu');
+    const Bell = createLucideIcon('Bell');
+    const Lock = createLucideIcon('Lock');
+    const Search = createLucideIcon('Search');
+    const ChevronRight = createLucideIcon('ChevronRight');
+    const Trash2 = createLucideIcon('Trash2');
+    const Upload = createLucideIcon('Upload');
+    const Eye = createLucideIcon('Eye');
+    const ChevronDown = createLucideIcon('ChevronDown');
+    const Check = createLucideIcon('Check');
+    const Code2 = createLucideIcon('Code2');
+    const Copy = createLucideIcon('Copy');
+    const Loader2 = createLucideIcon('Loader2');
+
+
+
+const icons={Home,User,Briefcase,File,Folder,Plus,Minus,Trash2,Eye,Upload,Download,Menu,X,Bell,Search,ChevronRight,ChevronDown,ArrowRight,Check,CheckCircle,Clock,Info,RefreshCw,Database,Layers,Lock,Mail,Code2,Copy,Loader2};
+const files={};
+document.querySelectorAll('script[data-file]').forEach(n=>files[n.dataset.file]=n.textContent.trim()+'\n');
+files['supabase/functions/_shared/domain.js']=files['src/lib/domain.js'];
+files['supabase/functions/_shared/pdf.js']=files['src/services/pdf.js'];
+
+const tag=url=>'<script src="'+url+'"><'+'/script>';
+files['index.html']=[
+ '<!DOCTYPE html>','<html lang="ko"><head>','<meta charset="UTF-8"/>',
+ '<meta name="viewport" content="width=device-width,initial-scale=1"/>',
+ '<meta name="theme-color" content="#1F3A5F"/>',
+ '<title>한동대학교 공인출석계 개발판</title>',
+ tag('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'),
+ tag('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'),
+ tag('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'),
+ tag('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js'),
+ tag('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'),
+ '<script>pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";<'+'/script>',
+ '</head><body><div id="root"></div>',
+ '<script type="module" src="/src/main.jsx"><'+'/script>',
+ '</body></html>'
+].join('\n');
+
+const cache={};
+function normalize(path){const a=[];path.split('/').forEach(v=>{if(v==='..')a.pop();else if(v&&v!=='.')a.push(v);});return a.join('/');}
+function requireFile(path,parent=''){
+ if(path==='react')return React;
+ if(path==='lucide-react')return icons;
+ const full=normalize(path.startsWith('.')?parent.slice(0,parent.lastIndexOf('/')+1)+path:path);
+ if(cache[full])return cache[full].exports;
+ if(!files[full])throw Error('파일이 없습니다: '+full);
+ const module={exports:{}};cache[full]=module;
+ const code=Babel.transform(files[full],{filename:full,presets:['react'],plugins:['transform-modules-commonjs']}).code;
+ new Function('require','module','exports',code)(v=>requireFile(v,full),module,module.exports);
+ return module.exports;
+}
+const domain=requireFile('src/lib/domain.js');
+files['supabase/seed.sql']=[
+ "insert into public.att_settings(id,data) values(true,$data$"+JSON.stringify(domain.SETTINGS)+"$data$::jsonb) on conflict(id) do nothing;",
+ "insert into public.att_directory(id,name,email,rc,roles,test,metadata)",
+ "values('TEST-PROF-001','이예찬','22100541@handong.ac.kr','로뎀 RC',array['team','professor'],true,'{\"source\":\"사용자 지정 테스트 데이터\",\"department\":\"테스트 전용\"}'::jsonb)",
+ "on conflict(id) do update set metadata=public.att_directory.metadata||excluded.metadata;"
+].join('\n');
+const style=document.createElement('style');
+style.textContent=files['src/styles/index.css'].replace(/^@import .*;$/gm,'').replace(/^@tailwind .*;$/gm,'');
+document.head.appendChild(style);
+
+let App,compileError='';
+try{App=requireFile('src/App.jsx').default;}catch(e){compileError=e.message;}
+class Boundary extends React.Component{
+ constructor(p){super(p);this.state={error:''};}
+ static getDerivedStateFromError(e){return {error:e.message};}
+ render(){return this.state.error?<main className="mx-auto my-10 max-w-2xl rounded border border-line bg-white p-6"><h1 className="text-xl font-bold">화면을 불러오지 못했습니다</h1><p role="alert" className="mt-4 break-words text-red-700">{this.state.error}</p><p className="mt-4 text-sm leading-7 text-muted">저장 권한과 네트워크를 확인하거나 분리 프로젝트를 개발 서버에서 실행하세요. 기존 자료를 임의로 초기화하지 마세요.</p></main>:this.props.children;}
+}
+async function makeIcon(size){
+ const c=document.createElement('canvas');c.width=size;c.height=size;const x=c.getContext('2d');
+ x.fillStyle='#1F3A5F';x.fillRect(0,0,size,size);x.strokeStyle='white';x.lineWidth=size*.035;
+ x.strokeRect(size*.27,size*.2,size*.46,size*.6);x.beginPath();x.moveTo(size*.4,size*.38);x.lineTo(size*.4,size*.63);x.moveTo(size*.6,size*.38);x.lineTo(size*.6,size*.63);x.moveTo(size*.4,size*.5);x.lineTo(size*.6,size*.5);x.stroke();
+ return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('아이콘 생성 실패')),'image/png'));
+}
+function Delivery(){
+ const [open,setOpen]=React.useState(false),[selected,setSelected]=React.useState('README.md'),[query,setQuery]=React.useState(''),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState(''),[copied,setCopied]=React.useState(false);
+ async function zip(){
+  setBusy(true);setMessage('');
+  try{
+   const z=new JSZip();Object.entries(files).forEach(([p,s])=>z.file(p,s));
+   z.file('public/icon-192.png',await makeIcon(192));z.file('public/icon-512.png',await makeIcon(512));
+   domain.download(await z.generateAsync({type:'blob',compression:'DEFLATE'}),'한동대학교_공인출석계_통합개발판_3.2.zip');
+   setMessage('분리 프로젝트를 생성했습니다. 실제 운영에는 DB 마이그레이션과 서버 함수 배포가 필요합니다.');
+  }catch(e){setMessage(e.message);}finally{setBusy(false);}
+ }
+ async function copy(){
+  try{await navigator.clipboard.writeText(files[selected]);setCopied(true);setTimeout(()=>setCopied(false),2000);}
+  catch{setMessage('복사가 차단되었습니다. ZIP 다운로드 또는 직접 선택 복사를 이용하세요.');}
+ }
+ const paths=Object.keys(files).sort().filter(p=>p.toLowerCase().includes(query.toLowerCase()));
+ return <><section className="no-print relative z-[35] border-b border-line bg-white"><div className="mx-auto flex max-w-[1900px] flex-col justify-between gap-4 px-5 py-4 md:flex-row md:items-center md:px-8"><div className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-light text-brand"><Code2 className="h-5 w-5" aria-hidden="true"/></span><div><p className="text-sm font-bold">공인출석계 통합 개발판 · 3.2</p><p className="mt-1 text-[11px] leading-6 text-muted">교수 신청 화면 좌우 통합 · 가입 정보 변경 · 학생 팀교수 설정 · 강의 생성·수정·삭제</p></div></div><div className="flex flex-wrap gap-2"><button type="button" className="btn secondary" aria-expanded={open} onClick={()=>setOpen(!open)}><Folder className="h-4 w-4" aria-hidden="true"/>{open?'파일 구조 닫기':'파일 구조·소스'}</button><button type="button" disabled={busy} className="btn primary" onClick={zip}>{busy?<Loader2 className="h-4 w-4 animate-spin"/>:<Download className="h-4 w-4" aria-hidden="true"/>}{busy?'프로젝트 생성 중…':'분리된 프로젝트 내려받기'}</button></div></div>{message&&<p role="status" className="px-5 pb-4 text-xs leading-6 text-brand md:px-8">{message}</p>}
+ {open&&<div className="border-t border-line bg-paper p-4 sm:p-6"><div className="mx-auto grid max-w-[1760px] overflow-hidden rounded border border-line bg-white md:grid-cols-[290px_minmax(0,1fr)]"><section className="border-b border-line md:border-b-0 md:border-r"><div className="p-4"><h2 className="font-bold">프로젝트 파일 <span className="text-xs font-normal text-muted">{Object.keys(files).length+2}개</span></h2><input aria-label="파일 검색" type="search" className="field mt-3" value={query} onChange={e=>setQuery(e.target.value)} placeholder="파일 경로 검색"/></div><nav aria-label="소스 파일 목록" className="max-h-52 overflow-y-auto border-t border-line p-2 md:max-h-[560px]">{paths.map(p=><button type="button" key={p} onClick={()=>{setSelected(p);setCopied(false);}} className={'flex w-full items-start gap-2 rounded px-3 py-2 text-left text-[11px] '+(selected===p?'bg-brand-light font-bold text-brand':'text-muted hover:bg-paper')}><File className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true"/><span className="break-all">{p}</span></button>)}{!paths.length&&<p className="p-4 text-xs text-muted">검색된 파일이 없습니다.</p>}</nav></section><section className="min-w-0"><div className="flex flex-wrap justify-between gap-3 border-b border-line p-4"><h3 className="break-all text-xs font-bold">{selected}</h3><button type="button" className="flex items-center gap-1 text-xs text-brand" onClick={copy}>{copied?<Check className="h-3 w-3"/>:<Copy className="h-3 w-3"/>}{copied?'복사됨':'내용 복사'}</button></div><pre tabIndex="0" aria-label={selected+' 소스'} className="max-h-[650px] overflow-y-auto p-4 font-mono text-[11px] leading-6 text-slate-700">{files[selected]}</pre></section></div></div>}</section><Boundary>{compileError?<main className="m-8 rounded border border-red-200 bg-white p-6"><h1 className="font-bold">소스 실행 오류</h1><p role="alert" className="mt-3 break-words text-red-700">{compileError}</p></main>:<App/>}</Boundary></>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<Delivery/>);
+</script>
+</body>
+</html>
