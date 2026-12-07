@@ -5,7 +5,7 @@ import {fileStore,inspect} from '../services/files.js';
 import {initial} from '../data/demo.js';
 import {uid} from '../lib/domain.js';
 export function useAttendance(){
- const [db,setDb]=useState(null),[role,setRole]=useState('student'),[profId,setProfId]=useState('demo-prof-3'),[session,setSession]=useState(null);
+ const [db,setDb]=useState(null),[role,setRole]=useState('student'),[studentId,setStudentId]=useState(''),[profId,setProfId]=useState('demo-prof-3'),[session,setSession]=useState(null);
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');const busy=useRef(false);
  async function refresh(){
   try{const d=live?await api('state'):load();if(!live)d.courses=courses(d);setDb(d);setError('');return d;}
@@ -25,7 +25,8 @@ export function useAttendance(){
  },[session]);
  useEffect(()=>{if(live&&db?.me&&!db.me.roles.includes(role))setRole(db.me.roles[0]);},[db?.me,role]);
  useEffect(()=>{if(notice){const t=setTimeout(()=>setNotice(''),7000);return ()=>clearTimeout(t);}},[notice]);
- const me=live?db?.me:role==='student'?db?.students[0]:role==='admin'?{id:'demo-admin',name:'관리자',roles:['admin'],accountStatus:'활성'}:db?.professors.find(p=>p.id===profId);
+ const student=db?.students?.find(item=>item.id===studentId)||db?.students?.[0];
+ const me=live?db?.me:role==='student'?student:role==='admin'?{id:'demo-admin',name:'관리자',roles:['admin'],accountStatus:'활성'}:db?.professors.find(p=>p.id===profId);
  async function act(name,args={}){
   if(busy.current)throw Error('이전 작업을 처리 중입니다.');busy.current=true;
   try{if(live)await api(name,args);else await action(name,args,{...me,role});await refresh();setNotice(live?'서버에 반영했습니다.':'로컬 시연에 반영했습니다. 실제 이메일은 발송하지 않았습니다.');}
@@ -42,5 +43,5 @@ export function useAttendance(){
  }
  async function discard(key){if(live){const q=await client.storage.from('evidence').remove([key]);if(q.error)throw q.error;}else await fileStore('delete',key);}
  async function reset(){if(live)throw Error('운영 초기화는 허용하지 않습니다.');await fileStore('clear');localStorage.setItem(KEY,JSON.stringify(initial()));await refresh();}
- return {db,me,role,setRole,profId,setProfId,session,live,loading,error,notice,setNotice,refresh,act,upload,getFile,discard,reset};
+ return {db,me,role,setRole,setStudentId,profId,setProfId,session,live,loading,error,notice,setNotice,refresh,act,upload,getFile,discard,reset};
 }

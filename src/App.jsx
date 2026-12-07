@@ -12,6 +12,7 @@ import ProfessorPage from './pages/ProfessorPage.jsx';
 import RequestForm from './pages/RequestForm.jsx';
 import RequestDetail from './pages/RequestDetail.jsx';
 import CoursesPage from './pages/CoursesPage.jsx';
+import {ProfessorEnrollments,StudentEnrollments} from './pages/EnrollmentPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import GuidePage from './pages/GuidePage.jsx';
 import {isProfessor,visible} from './lib/domain.js';
@@ -42,7 +43,9 @@ export default function App(){
  {needs||page==='profile'&&store.role==='student'?<ProfilePage key={store.me.id} store={store} onDone={()=>setPage('dashboard')}/>:<>
  {(page==='professor'||page==='dashboard')&&professor&&<ProfessorPage store={store} onOpen={open}/>}
  {page==='dashboard'&&!professor&&<RequestList key={store.me.id} store={store} onOpen={open}/>}
- {page==='courses'&&<CoursesPage store={store}/>}
+  {page==='courses'&&<CoursesPage store={store}/>}
+ {!store.live&&page==='enrollments'&&(store.role==='student'?<StudentEnrollments key={store.me.id} store={store}/>
+  : store.me.roles.includes('professor')&&<ProfessorEnrollments key={store.me.id} store={store}/>)}
  {page==='admin'&&store.role==='admin'&&<AdminPage store={store}/>}
  {page==='guide'&&<GuidePage/>}
  {page==='profile'&&professor&&<section className="panel max-w-2xl p-6"><h2 className="text-lg font-bold">교수 계정 정보</h2><dl className="mt-5 space-y-4">{Object.entries({'성명':store.me.name,'RC':store.me.rc,'학부':store.me.department||'자료 필요','공식 이메일':store.me.email||'미확인','고유 ID':store.me.id,'계정 상태':store.me.accountStatus}).map(([k,v])=><div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 break-all text-sm">{v}</dd></div>)}</dl><p className="mt-5 text-xs leading-6 text-muted">공식 소속·이메일·권한 변경은 관리자 확인을 거칩니다. 팀·강의 신청은 동일한 교수님 신청 현황 페이지에서 확인하세요.</p></section>}

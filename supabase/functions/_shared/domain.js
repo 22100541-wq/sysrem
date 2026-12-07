@@ -46,6 +46,9 @@ export function validateProfile(f,db){
  if(!['undecided','none'].includes(f.firstMajorId)&&f.firstMajorId===f.secondMajorId)throw Error('1전공과 2전공은 중복될 수 없습니다.');
  if(f.teamId&&!db.professors.some(p=>p.id===f.teamId&&p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성'))throw Error('선택한 RC의 활성 팀교수를 선택하세요.');
 }
+export function studentGrade(profile){
+ return /^([1-5])(?:\s*학년)?$/.exec(String(profile?.year||'').trim())?.[1]||'';
+}
 export function safeProfile(f,majors){
  const n=id=>id==='none'?'해당 없음':id==='undecided'?'전공 미정':majors.find(m=>m.id===id)?.name||'';
  return {name:f.name.trim(),studentNumber:String(f.studentNumber),department:f.department.trim(),
