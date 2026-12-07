@@ -13,7 +13,7 @@ function Page({doc,index,scale,target,onSign}){
    try{await task.promise;}catch(e){if(e.name!=='RenderingCancelledException')console.error(e);}
   });return ()=>{active=false;task?.cancel();};
  },[doc,index,scale]);
- return <div className="pdf-page relative mx-auto mb-4 max-w-full bg-white" style={{width:base?.width}}><canvas ref={ref} aria-label={`PDF ${index+1}쪽`}/>{target?.pageIndex===index&&base&&onSign&&<button type="button" onClick={onSign} className="absolute border-2 border-dashed border-brand bg-brand-light/90 text-xs font-bold text-brand" style={{left:target.x/base.w*100+'%',top:(base.h-target.y-target.h)/base.h*100+'%',width:target.w/base.w*100+'%',height:target.h/base.h*100+'%'}}>팀교수 서명란 · 눌러서 서명</button>}</div>;
+ return <div className="pdf-page relative mx-auto mb-4 max-w-full bg-white" style={{width:base?.width}}><canvas ref={ref} aria-label={`PDF ${index+1}쪽`}/>{target?.pageIndex===index&&base&&onSign&&<button type="button" onClick={onSign} className="absolute border-2 border-dashed border-brand bg-brand-light/90 text-xs font-bold text-brand" style={{left:target.x/base.w*100+'%',top:(base.h-target.y-target.h)/base.h*100+'%',width:target.w/base.w*100+'%',height:target.h/base.h*100+'%'}} aria-label="팀교수 서명란 열기">{target.w<150?'서명':'팀교수 서명란 · 눌러서 서명'}</button>}</div>;
 }
 export default function PdfViewer({blob,name='공인출석계.pdf',target,onSign}){
  const [doc,setDoc]=useState(null),[scale,setScale]=useState(.85),[error,setError]=useState(''),[url,setUrl]=useState('');const frame=useRef();

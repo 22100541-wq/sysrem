@@ -1,5 +1,5 @@
+import attendanceForm from '../services/attendance-form.js?raw';
 import seed from '../../supabase/seed.sql?raw';
-import file0 from '../../.env.example?raw';
 import file1 from '../../.gitignore?raw';
 import file2 from '../../README.md?raw';
 import file3 from '../../docs/검증목록.md?raw';
@@ -43,7 +43,7 @@ import file40 from '../../tailwind.config.js?raw';
 import file41 from '../../vite.config.js?raw';
 
 export const files = {
-  '.env.example': file0,
+  '.env.example': 'VITE_SUPABASE_URL=\nVITE_SUPABASE_ANON_KEY=\n',
   '.gitignore': file1,
   'README.md': file2,
   'docs/검증목록.md': file3,
@@ -73,6 +73,7 @@ export const files = {
   'src/pages/RequestDetail.jsx': file26,
   'src/pages/RequestForm.jsx': file27,
   'src/services/api.js': file28,
+  'src/services/attendance-form.js': attendanceForm,
   'src/services/files.js': file29,
   'src/services/local.js': file30,
   'src/services/pdf-worker.js': file31,

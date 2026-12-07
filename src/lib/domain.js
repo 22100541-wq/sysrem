@@ -60,23 +60,39 @@ export function validateCourse(c){
  if(!Number.isFinite(Number(c.credits))||Number(c.credits)<0||Number(c.credits)>30)throw Error('학점을 확인하세요.');
  if(!c.times?.length||c.times.some(t=>!['월','화','수','목','금','토','일'].includes(t.day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.end)||t.start>=t.end))throw Error('수업 시작·종료 시간을 확인하세요.');
 }
-export function validateRequest(f,s,db){
+export function validateRequestReason(f,s,db){
  if(!s.profileCompleted)throw Error('내 정보에서 학생 기본 정보를 완료하세요.');
  if(!db.settings.reasons.some(v=>v.code===f.reasonCode))throw Error('사유를 선택하세요.');
  if(!f.note?.trim()||f.note.length>3000)throw Error('구체적 사유는 1~3,000자입니다.');
  if(!validDate(f.start)||!validDate(f.end)||f.start>f.end)throw Error('시작·종료 날짜를 확인하세요.');
+}
+function validateRequestTeam(f,db){
  if(!db.professors.some(p=>p.id===f.teamId&&p.rc===f.rc&&p.roles.includes('team')&&p.accountStatus==='활성'))throw Error('담당 팀교수를 선택하세요.');
+}
+export function validateRequestCourses(f,db){
  if(!f.classes?.length||f.classes.length>30)throw Error('수업은 1~30개 선택하세요.');
  const seen=new Set();
  for(const row of f.classes){
   const c=db.courses.find(c=>c.id===row.courseId&&c.isActive!==false);
   if(!c||!['공식 데이터 등록 완료','등록 승인 완료','교수님 직접 등록'].includes(c.registrationStatus)||String(c.year)!==String(f.year)||c.semester!==f.semester)throw Error('해당 학기의 유효한 과목과 분반을 선택하세요.');
   if(seen.has(c.id))throw Error('동일 분반은 중복 신청할 수 없습니다.');seen.add(c.id);
-  const ds=String(row.dates).split(',').map(v=>v.trim()).filter(Boolean);
-  if(!ds.length||ds.some(d=>!validDate(d)||d<f.start||d>f.end))throw Error('수업별 결석 날짜는 공인출석 기간 안이어야 합니다.');
+  const dates=String(row.dates??'').split(',').map(v=>v.trim()).filter(Boolean);
+  const course=c.name+(c.section?' '+c.section+'분반':'');
+  if(!dates.length)throw Error(course+' 수업의 결석 날짜를 달력에서 선택해 주세요.');
+  if(dates.some(date=>!validDate(date)))throw Error(course+' 수업에 올바르지 않은 결석 날짜가 있어요. 달력에서 다시 선택해 주세요.');
+  const outside=dates.find(date=>date<f.start||date>f.end);
+  if(outside)throw Error(course+' 수업의 결석 날짜 '+outside+'은(는) 신청 기간('+f.start+' ~ '+f.end+') 밖이에요. 해당 날짜를 삭제하거나 이전 단계에서 기간을 수정해 주세요.');
  }
- if(!f.manual)throw Error('공인출석계 PDF를 첨부하세요.');
+}
+export function validateRequestFiles(f,requireManual=true){
+ if(requireManual&&!f.manual)throw Error('공인출석계 PDF를 첨부하세요.');
  if(!f.evidence?.length||f.evidence.length>10)throw Error('증빙자료는 1~10개 첨부하세요.');
+}
+export function validateRequest(f,s,db){
+ validateRequestReason(f,s,db);
+ validateRequestTeam(f,db);
+ validateRequestCourses(f,db);
+ validateRequestFiles(f);
 }
 export function buildRequest(f,s,db,old){
  const reason=db.settings.reasons.find(v=>v.code===f.reasonCode);
