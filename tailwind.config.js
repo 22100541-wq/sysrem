@@ -1,7 +1,7 @@
 export default {
  content:['./index.html','./src/**/*.{js,jsx}'],
  theme:{extend:{
- colors:{brand:'#1F3A5F','brand-light':'#EDF2F8',ink:'#202B3B',muted:'#657184',paper:'#F5F7FA',line:'#E3E8EF'},
+ colors:{brand:'#1C3F94','brand-dark':'#16337A','brand-light':'#E8EEFB',ink:'#191F28',muted:'#636E7C',paper:'#F2F4F6',line:'#E5E8EB',alert:'#DB2B39'},
  fontFamily:{sans:['Pretendard Variable','sans-serif']}
  }}
 };

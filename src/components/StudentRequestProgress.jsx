@@ -11,10 +11,10 @@ export function getStudentRequestProgress(request,status){
  const confirmedChecks=teamApproved?count+1:0;
  const percent=complete?100:Math.min(99,Math.floor(confirmedChecks/(request.reviews.length+1)*100));
  const badges={
-  '팀교수 검토 중':['팀교수 서명 대기','bg-amber-50 text-amber-900'],
-  '수업별 확인 중':['강의 담당 교수 확인 대기','bg-amber-50 text-amber-900'],
-  '보완 요청':['학생 재제출 대기','bg-amber-50 text-amber-900'],
-  '최종 확인 완료':['최종 확인 완료','bg-emerald-50 text-emerald-800'],
+  '팀교수 검토 중':['팀 교수 서명 대기','bg-paper text-muted'],
+  '수업별 확인 중':['담당 교수 확인 대기','bg-paper text-muted'],
+  '보완 요청':['보완 필요','bg-red-50 text-red-700'],
+  '최종 확인 완료':['확인 완료','bg-emerald-50 text-emerald-700'],
   '반려':['신청 반려','bg-rose-50 text-rose-800'],
   '신청 취소':['신청 취소','bg-slate-100 text-slate-700'],
  };

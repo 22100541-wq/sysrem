@@ -1,6 +1,8 @@
 import enrollmentTest from '../tests/enrollment.test.js?raw';
 import demoCatalog from '../data/demo-catalog.js?raw';
 import enrollmentLogic from '../lib/enrollment.js?raw';
+import statusLogic from '../lib/status.js?raw';
+import studentHome from '../pages/StudentHome.jsx?raw';
 import enrollmentPage from '../pages/EnrollmentPage.jsx?raw';
 import medicalDatesTest from '../tests/medical-dates.test.js?raw';
 import medicalDates from '../services/medical-dates.js?raw';
@@ -74,6 +76,7 @@ export const files = {
   'src/hooks/useAttendance.js': file17,
   'src/lib/domain.js': file18,
   'src/lib/enrollment.js': enrollmentLogic,
+  'src/lib/status.js': statusLogic,
   'src/main.jsx': file19,
   'src/pages/AdminPage.jsx': file20,
   'src/pages/AuthPage.jsx': file21,
@@ -81,6 +84,7 @@ export const files = {
   'src/pages/EnrollmentPage.jsx': enrollmentPage,
   'src/pages/GuidePage.jsx': file23,
   'src/pages/ProfessorPage.jsx': file24,
+  'src/pages/StudentHome.jsx': studentHome,
   'src/pages/ProfilePage.jsx': file25,
   'src/pages/RequestDetail.jsx': file26,
   'src/pages/RequestForm.jsx': file27,
