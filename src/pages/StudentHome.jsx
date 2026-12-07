@@ -5,7 +5,7 @@ import {Chevron,Count,StatusChip} from '../components/UI.jsx';
 
 export default function StudentHome({store,onNew,onOpen,go}){
  const {db,me,live}=store,{fixes,recent,mine,approvedCourses,pendingEnrollments}=studentSummary(db,me);
- const openFixes=()=>fixes.length===1?onOpen(fixes[0].id,'student'):go('requests','보완 요청');
+ const openFixes=()=>fixes.length===1?onOpen(fixes[0].id,'student'):go('requests','fix');
  return <div className="flex flex-col gap-5">
   <div className="px-1 pb-2">
    <p className="mb-1.5 text-[15px] text-muted">{me.name}님, 안녕하세요</p>

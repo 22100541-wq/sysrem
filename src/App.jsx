@@ -18,12 +18,12 @@ import AdminPage from './pages/AdminPage.jsx';
 import GuidePage from './pages/GuidePage.jsx';
 import {isProfessor,visible} from './lib/domain.js';
 export default function App(){
- const store=useAttendance(),[demo,setDemo]=useState(false),[page,setPage]=useState('dashboard'),[modal,setModal]=useState(null),[listFilter,setListFilter]=useState('전체'),linked=useRef('');
+ const store=useAttendance(),[demo,setDemo]=useState(false),[page,setPage]=useState('dashboard'),[modal,setModal]=useState(null),[listFilter,setListFilter]=useState('all'),linked=useRef('');
  const professor=isProfessor(store.role);
  useEffect(()=>{setPage(professor?'professor':'dashboard');setModal(null);},[store.role,store.me?.id]);
  function open(id,scope){setModal({type:'detail',id,scope});}
- function go(next,filter='전체'){setListFilter(filter);setPage(next);window.scrollTo?.(0,0);}
- function navigate(next){setListFilter('전체');setPage(next);}
+ function go(next,filter='all'){setListFilter(filter);setPage(next);window.scrollTo?.(0,0);}
+ function navigate(next){setListFilter('all');setPage(next);}
  useEffect(()=>{
   if(!page.startsWith('request:'))return;
   const id=page.slice(8),r=store.db?.requests.find(v=>v.id===id);

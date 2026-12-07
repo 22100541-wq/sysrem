@@ -1,11 +1,11 @@
 import React,{useState} from 'react';
 import {ErrorText,Field} from '../components/UI.jsx';
-import {courseSchedule,enrollmentStatus,isAvailableCourse} from '../lib/enrollment.js';
+import {courseSchedule,enrollmentStatus,isAvailableCourse,sectionRequest} from '../lib/enrollment.js';
 
 function EnrollmentStatus({status}){
- const color=status===enrollmentStatus.approved?'bg-emerald-50 text-emerald-800'
-  :status===enrollmentStatus.rejected?'bg-rose-50 text-rose-800':'bg-amber-50 text-amber-900';
- return <span className={'rounded-full px-2 py-1 text-xs '+color}>{status}</span>;
+ const color=status===enrollmentStatus.approved?'bg-emerald-50 text-emerald-700'
+  :status===enrollmentStatus.rejected?'bg-red-50 text-red-700':'bg-paper text-muted';
+ return <span className={'whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold '+color}>{status}</span>;
 }
 
 export function StudentEnrollments({store}){
@@ -54,17 +54,16 @@ export function StudentEnrollments({store}){
    <ErrorText value={error}/>
    {results.length?<ul className="divide-y divide-line">{results.map(course=>{
     const professor=db.professors.find(item=>item.id===course.professorId);
-    const requested=active.find(entry=>{
-     const registered=byId.get(entry.courseId);
-     return entry.status!==enrollmentStatus.rejected&&registered?.code===course.code&&registered.year===course.year&&registered.semester===course.semester;
-    });
+    const {own,sibling}=sectionRequest(course,active,byId);
     return <li key={course.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
      <div className="min-w-0">
       <p className="font-semibold">{course.name} · {course.section}분반</p>
       <p className="text-xs leading-5 text-muted">{course.code} · {course.year}학년도 {course.semester} · {professor.name} · {courseSchedule(course)}</p>
       {course.source&&<a href={course.source} target="_blank" rel="noreferrer" className="text-xs text-brand underline">과목 자료</a>}
      </div>
-     {requested?<EnrollmentStatus status={requested.status}/>:<button type="button" disabled={busy} className="btn secondary" onClick={()=>void request(course.id)}>등록 요청</button>}
+     {own?<EnrollmentStatus status={own.status}/>
+      :sibling?<span className="text-right text-[13px] leading-5 text-muted">{sibling.section}분반 {sibling.status===enrollmentStatus.approved?'등록됨':'요청함'}<br/>한 과목은 한 분반만 등록돼요</span>
+      :<button type="button" disabled={busy} className="btn secondary" onClick={()=>void request(course.id)}>등록 요청</button>}
     </li>;
    })}</ul>:<p className="text-sm text-muted">조회된 수업이 없습니다.</p>}
   </section>
