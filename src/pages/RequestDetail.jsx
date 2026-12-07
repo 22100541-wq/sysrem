@@ -5,135 +5,128 @@ import FilePreview from '../components/FilePreview.jsx';
 import TeamReview from '../components/TeamReview.jsx';
 import DocumentTabs from '../components/DocumentTabs.jsx';
 import {ActionRow,Card,Facts,Fold,Folds,ReasonForm,ReviewGrid,ReviewHeader} from '../components/ReviewLayout.jsx';
-import {courseTitle,dayLabel,periodLabel,statusLabel,statusTone,toneClass} from '../lib/status.js';
+import {courseTitle,dayLabel,periodLabel,requestStatus,statusLabel,statusTone,submittedLabel,toneClass} from '../lib/status.js';
 import {courseSchedule} from '../lib/enrollment.js';
-import StudentRequestProgress,{getStudentRequestProgress} from '../components/StudentRequestProgress.jsx';
+import {getStudentRequestProgress} from '../components/StudentRequestProgress.jsx';
 import {state,editable,fmt} from '../lib/domain.js';
 import {generatedAttendanceName} from '../services/attendance-form.js';
 
-const progressTone={
- done:{card:'border-emerald-200 bg-emerald-50 text-emerald-800',bar:'bg-emerald-600'},
- active:{card:'border-amber-200 bg-amber-50 text-amber-900',bar:'bg-amber-600'},
- attention:{card:'border-rose-200 bg-rose-50 text-rose-800',bar:'bg-rose-600'},
- waiting:{card:'border-slate-200 bg-slate-50 text-slate-700',bar:'bg-slate-500'},
+
+// 학생 상세: 지금 내가 할 일(교수 의견·다시 제출) → 진행 상황 타임라인 → 제출 서류 → 접힌 세부 정보 → 맨 아래 신청 취소
+const dotClass={
+ done:'bg-emerald-700 ring-[6px] ring-inset ring-emerald-50',
+ now:'bg-brand ring-[6px] ring-inset ring-brand-light',
+ action:'bg-alert ring-[6px] ring-inset ring-red-100',
+ todo:'bg-white ring-2 ring-inset ring-[#D1D6DB]',
+};
+const when=at=>{
+ if(!at)return '';
+ const d=new Date(at);if(Number.isNaN(d.getTime()))return '';
+ const h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');
+ return `${d.getMonth()+1}월 ${d.getDate()}일 ${h<12?'오전':'오후'} ${h%12||12}:${m}`;
 };
 
 function StudentRequestDetail({request,status,teamName,professors,logs,canEdit,busy,error,onClose,onEdit,onWithdraw,onFile}){
  const {teamReview,reviews}=request;
  const progress=getStudentRequestProgress(request,status);
  const {count,complete,stopped}=progress;
- const needsChanges=status==='보완 요청';
- const feedbackStatus=needsChanges?'보완 요청':status==='반려'?'반려':'';
+ const needsChanges=status==='보완 요청',rejected=status==='반려';
+ const feedbackStatus=needsChanges?'보완 요청':rejected?'반려':'';
  const comments=feedbackStatus ? [
-  ...(teamReview.status===feedbackStatus&&teamReview.feedback?[{id:'team',source:'팀교수',text:teamReview.feedback}]:[]),
-  ...reviews.filter(row=>row.status===feedbackStatus&&row.feedback).map(row=>({id:row.courseId,source:row.courseName,text:row.feedback})),
+  ...(teamReview.status===feedbackStatus&&teamReview.feedback?[{id:'team',source:(teamName||'팀')+' 교수',text:teamReview.feedback}]:[]),
+  ...reviews.filter(row=>row.status===feedbackStatus&&row.feedback).map(row=>({id:row.courseId,source:row.courseName+' · '+(professors.find(p=>p.id===row.professorId)?.name||'담당')+' 교수',text:row.feedback})),
  ] : [];
  const student=request.studentSnapshot||{name:request.studentName};
  const signed=request.artifacts?.signed;
  const documents=[
-  ...(signed?[{file:signed,label:'팀교수 서명본 PDF'}]:[]),
-  ...(request.artifacts?.original?[{file:request.artifacts.original,label:'공인출석계 원본 PDF'}]:[]),
-  ...(request.manual?[{file:request.manual,label:request.manual.name===generatedAttendanceName?'자동 작성한 공인출석계':'직접 첨부한 원문'}]:[]),
-  ...(request.evidence||[]).map(file=>({file,label:file.name})),
+  ...(signed?[{file:signed,label:'공인출석계 PDF',meta:'팀 교수 서명본'}]:request.artifacts?.original?[{file:request.artifacts.original,label:'공인출석계 PDF',meta:request.revision+'차 제출본'}]:[]),
+  ...(request.manual&&request.manual.name!==generatedAttendanceName?[{file:request.manual,label:'직접 첨부한 원문',meta:''}]:[]),
+  ...(request.evidence||[]).map((file,i)=>({file,label:(request.evidence.length>1?'증빙 '+(i+1):'증빙자료'),meta:file.name})),
  ];
- const period=request.start===request.end?fmt(request.start):fmt(request.start)+' ~ '+fmt(request.end);
- const courseSummary=reviews.length>2
-  ? reviews.slice(0,2).map(row=>row.courseName).join(', ')+' 외 '+(reviews.length-2)+'개'
-  : reviews.map(row=>row.courseName).join(', ');
- const panels={
-  '팀교수 검토 중':{title:'팀교수의 서명을 기다리고 있어요',tone:'active'},
-  '수업별 확인 중':{title:'강의 담당 교수가 확인하고 있어요',tone:'active',description:'신청 수업 '+reviews.length+'개 중 '+count+'개 확인'},
-  '보완 요청':{title:'신청서를 수정해 주세요',tone:'active',description:comments.length?'':'보완 요청을 반영해 신청서를 다시 제출해 주세요.'},
-  '최종 확인 완료':{title:'모든 수업의 확인이 끝났어요',tone:'done'},
-  '반려':{title:'공인출석계가 반려됐어요',tone:'attention'},
-  '신청 취소':{title:'신청이 취소됐어요',tone:'waiting'},
- };
- const panel=panels[status];
- const disclosure='rounded-lg border border-line bg-white';
- const summaryClass='cursor-pointer px-4 py-3 font-semibold';
+ const s=requestStatus(request);
+ const teamState=teamReview.status==='승인 완료'?'done':teamReview.status==='검토 중'?'now':['보완 요청','반려'].includes(teamReview.status)?'action':'todo';
+ const courseAction=reviews.some(r=>['보완 요청','반려'].includes(r.status));
+ const courseState=teamReview.status!=='승인 완료'?'todo':complete?'done':courseAction?'action':'now';
+ const steps=[
+  {key:'submit',state:'done',title:'신청 접수',sub:when(request.submittedAt||request.createdAt)||submittedLabel(request.submitted)},
+  {key:'team',state:request.withdrawn&&teamState==='now'?'todo':teamState,title:teamState==='action'?`팀 교수 ${teamReview.status}${needsChanges?' · 지금 내 차례':''}`:teamState==='done'?'팀 교수 서명':'팀 교수 서명 대기',
+   sub:teamState==='done'?(teamName||'')+(teamReview.approvedAt?' · '+when(teamReview.approvedAt):''):teamState==='now'?(teamName||'팀')+' 교수가 확인하고 있어요':''},
+  {key:'course',state:request.withdrawn&&courseState==='now'?'todo':courseState,title:courseState==='action'?`담당 교수 ${status}${needsChanges?' · 지금 내 차례':''}`:'담당 교수 확인',
+   sub:courseState==='todo'?(needsChanges?'다시 제출하면 팀 교수 서명 뒤 진행돼요':'팀 교수 서명 뒤에 진행돼요'):`수업 ${reviews.length}개 중 ${count}개 확인`},
+  {key:'done',state:complete?'done':'todo',title:'확인 완료',sub:''},
+ ];
+ const headline={
+  '팀교수 검토 중':'팀 교수 서명을 기다리고 있어요',
+  '수업별 확인 중':'담당 교수가 확인하고 있어요',
+  '최종 확인 완료':'모든 확인이 끝났어요',
+  '신청 취소':'취소한 신청이에요',
+ }[status];
 
- return <Modal title="공인출석계 상세" wide backLabel="내 신청 목록" busy={busy} onClose={onClose}>
-  <div className="space-y-4">
-   <section aria-label="현재 상태" className={'rounded-xl border p-4 sm:p-5 '+progressTone[panel.tone].card}>
-    <div className="flex flex-wrap items-center justify-between gap-4">
-     <div className="min-w-0 flex-1">
-      <span className="inline-block rounded-full bg-white/80 px-3 py-1 text-xs font-bold">{progress.label}</span>
-      <h3 className="mt-2 text-xl font-bold text-ink sm:text-2xl">{panel.title}</h3>
-      {panel.description&&<p className="mt-2 text-sm">{panel.description}</p>}
-      {!!comments.length&&<ul className="mt-2 space-y-1 text-sm">
-       {comments.map(item=><li key={item.id} className="whitespace-pre-wrap break-words"><strong>{item.source} {feedbackStatus}</strong> · {item.text}</li>)}
-      </ul>}
-     </div>
-     {needsChanges&&canEdit&&<button type="button" disabled={busy} className="btn primary" onClick={onEdit}>신청서 수정하기</button>}
-     {complete&&signed&&<button type="button" className="btn primary" onClick={()=>onFile(signed)}>서명본 보기</button>}
-    </div>
+ return <Modal title={courseTitle(request)} wide backLabel="내 신청" busy={busy} onClose={onClose}>
+  <div className="mx-auto max-w-[720px] space-y-4">
+   <div className="pb-1">
+    <span className={'inline-block rounded-lg px-2.5 py-1 text-[13px] font-bold '+s.className}>{s.label}</span>
+    <p className="mt-2 text-[15px] text-muted">{periodLabel(request.start,request.end)} 결석 · {submittedLabel(request.submitted)} 신청{request.revision>1?' · '+request.revision+'차 제출':''}</p>
+   </div>
+
+   {feedbackStatus?<section className="rounded-3xl bg-white p-6 ring-1 ring-line">
+    {comments.length?comments.map(item=><div key={item.id} className="mb-4">
+     <p className="mb-2 text-sm font-bold text-red-700">{item.source} 의견</p>
+     <p className="whitespace-pre-wrap break-words text-[17px] font-medium leading-relaxed">{item.text}</p>
+    </div>):<p className="mb-4 text-[17px] font-medium">{needsChanges?'보완 요청을 받았어요. 신청서를 고쳐서 다시 제출해 주세요.':'반려된 신청이에요.'}</p>}
+    {needsChanges&&canEdit&&<>
+     <button type="button" disabled={busy} className="btn primary h-14 w-full rounded-2xl text-[17px]" onClick={onEdit}>고쳐서 다시 제출</button>
+     <p className="mt-2.5 text-center text-[13px] text-muted">입력한 내용은 그대로 두고 고칠 부분만 바꾸면 돼요</p>
+    </>}
+    {rejected&&<p className="text-sm text-muted">필요하면 홈에서 새로 신청할 수 있어요.</p>}
+   </section>
+   :<section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-6 ring-1 ring-line">
+    <p className="text-lg font-bold">{headline}</p>
+    {complete&&signed&&<button type="button" className="btn primary rounded-xl" onClick={()=>onFile(signed)}>서명본 보기</button>}
+    {canEdit&&!complete&&!stopped&&<button type="button" disabled={busy} className="btn secondary rounded-xl" onClick={onEdit}>신청서 고치기</button>}
+   </section>}
+
+   <section className="rounded-3xl bg-white p-6 ring-1 ring-line" aria-labelledby="progress-title">
+    <h3 id="progress-title" className="mb-5 text-[17px] font-bold">진행 상황</h3>
+    <ol>{steps.map((step,i)=><li key={step.key} className="flex gap-3.5">
+     <span className="flex flex-col items-center"><span aria-hidden="true" className={'h-6 w-6 shrink-0 rounded-full '+dotClass[step.state]}/>{i<steps.length-1&&<span className="min-h-[26px] w-0.5 flex-1 bg-line"/>}</span>
+     <span className={i<steps.length-1?'pb-5':''}>
+      <span className={'block text-[15px] '+(step.state==='todo'?'text-muted':'font-semibold')}>{step.title}<span className="sr-only"> · {{done:'완료',now:'진행 중',action:'확인 필요',todo:'대기'}[step.state]}</span></span>
+      {step.sub&&<span className="mt-0.5 block text-[13px] text-muted">{step.sub}</span>}
+      {step.key==='course'&&reviews.length>1&&teamReview.status==='승인 완료'&&<ul className="mt-2 space-y-1.5">{reviews.map(row=><li key={row.courseId} className="flex items-center gap-2 text-[13px]"><span className="min-w-0 flex-1 truncate">{row.courseName}</span><Badge value={row.status}/></li>)}</ul>}
+     </span>
+    </li>)}</ol>
    </section>
 
-   <StudentRequestProgress progress={progress}/>
+   {documents.length>0&&<section aria-label="제출 서류" className="rounded-3xl bg-white p-1.5 ring-1 ring-line">
+    {documents.map(({file,label,meta})=><button type="button" key={file.key+':'+label} className="tap flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-[15px]" onClick={()=>onFile(file)}>
+     <span className="flex-1">{label}</span>{meta&&<span className="max-w-[45%] truncate text-sm text-muted">{meta}</span>}<ChevronRight className="h-[18px] w-[18px] shrink-0 text-[#B0B8C1]" aria-hidden="true"/>
+    </button>)}
+   </section>}
 
-   <section className="rounded-lg border border-line p-4" aria-labelledby="student-summary">
-    <h3 id="student-summary" className="mb-2 font-bold">신청 요약</h3>
-    <dl className="divide-y divide-line rounded border border-line text-sm">
-     {[
-      ['결석 기간',period],
-      ['신청 사유',request.note||request.reasonDescription||request.reason],
-      ['신청 수업',courseSummary],
-      ['담당 팀교수',teamName],
-     ].map(([label,value])=><div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)]">
-      <dt className="bg-paper px-3 py-2 font-semibold text-muted">{label}</dt>
-      <dd className="min-w-0 px-3 py-2"><span className="line-clamp-2 whitespace-pre-wrap break-words">{value||'미등록'}</span></dd>
-     </div>)}
-    </dl>
-    <details className="mt-3 text-sm">
-     <summary className="cursor-pointer text-brand">신청 세부 정보</summary>
-     <div className="mt-3 space-y-3 rounded bg-paper p-3">
-      <p className="break-all text-xs text-muted">{request.id} · {request.revision}차 · {fmt(request.submitted)}</p>
-      <p className="break-words">{[student.name,student.studentNumber,student.department||student.majorDepartment,student.rc].filter(Boolean).join(' · ')}</p>
-      <p className="break-words text-xs text-muted">{[
-       student.enrolledSemesters&&student.enrolledSemesters+'학기째',student.email,student.major1,student.major2,
-      ].filter(Boolean).join(' · ')}</p>
-      <p>제{request.reasonCode}호 · {request.reasonDescription} · {request.year}학년도 {request.semester}</p>
-      {request.note&&<p className="whitespace-pre-wrap break-words">{request.note}</p>}
-      {teamReview.feedback&&!feedbackStatus&&<p className="whitespace-pre-wrap break-words">팀교수 의견 · {teamReview.feedback}</p>}
-      {teamReview.approvedAt&&<p>팀교수 승인 {new Date(teamReview.approvedAt).toLocaleString('ko-KR')}</p>}
-      <ul className="space-y-2">{reviews.map(row=><li key={row.courseId} className="rounded bg-white p-3">
-       <div className="flex flex-wrap justify-between gap-2"><strong>{row.courseName}{row.section&&' · '+row.section+'분반'}</strong><Badge value={row.status}/></div>
-       <p className="mt-1 text-xs text-muted">{[row.code,professors.find(item=>item.id===row.professorId)?.name].filter(Boolean).join(' · ')}</p>
-       <p className="mt-1 text-xs text-muted">결석 날짜 · {(row.dates||[]).map(fmt).join(', ')||'미등록'}</p>
-       {row.feedback&&<p className="mt-1 whitespace-pre-wrap break-words">{row.feedback}</p>}
-      </li>)}</ul>
-     </div>
-    </details>
-   </section>
-
-   <details className={disclosure}>
-    <summary className={summaryClass}>제출 서류 {documents.length}건</summary>
-    <div className="border-t border-line px-4 py-3">
-     {documents.length?<ul className="divide-y divide-line">{documents.map(({file,label})=><li key={file.key+':'+label}><button type="button" className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm text-brand" onClick={()=>onFile(file)}><span className="break-all">{label}</span><ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true"/></button></li>)}</ul>:<p className="text-sm text-muted">제출된 서류가 없습니다.</p>}
-    </div>
-   </details>
-
-   <details className={disclosure}>
-    <summary className={summaryClass}>처리 이력</summary>
-    <div className="space-y-4 border-t border-line px-4 py-3">
-     {logs.length?<ol className="space-y-2 text-sm">{logs.map(log=><li key={log.id}>{log.actor} · {log.description||log.action}<span className="block text-xs text-muted">{new Date(log.at).toLocaleString('ko-KR')}</span></li>)}</ol>:<p className="text-sm text-muted">표시할 처리 이력이 없습니다.</p>}
-     {(request.history||[]).map(version=><details key={version.revision} className="rounded bg-paper p-3 text-sm">
-      <summary className="cursor-pointer font-semibold">{version.revision}차 이전 제출본</summary>
-      <p className="mt-2 whitespace-pre-wrap break-words">{version.note}</p>
+   <Folds>
+    <Fold title="신청 세부 정보" meta={`제${request.reasonCode}호 · ${request.year}학년도 ${request.semester}`}>
+     <dl className="grid gap-4 text-sm sm:grid-cols-2">{[
+      ['사유',`제${request.reasonCode}호 · ${request.reasonDescription||''}`],['구체적 사유',request.note],
+      ['신청자',[student.name,student.studentNumber].filter(Boolean).join(' · ')],['학부·RC',[student.department||student.majorDepartment,student.rc].filter(Boolean).join(' · ')],
+      ['팀 교수',teamName],['수업별 결석일',reviews.map(row=>row.courseName+' '+(row.dates||[]).map(dayLabel).join(', ')).join(' / ')],
+     ].map(([k,v])=><div key={k} className="min-w-0"><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 whitespace-pre-wrap break-words">{v||'미등록'}</dd></div>)}</dl>
+    </Fold>
+    <Fold title="처리 이력" meta={logs.length+'건'}>
+     {logs.length?<ol className="space-y-2 text-sm">{logs.map(log=><li key={log.id}>{log.actor} · {log.description||log.action}<span className="block text-xs text-muted">{new Date(log.at).toLocaleString('ko-KR')}</span></li>)}</ol>:<p className="text-sm text-muted">아직 이력이 없어요</p>}
+    </Fold>
+    {(request.history||[]).length>0&&<Fold title="이전 제출본" meta={request.history.length+'개'}>
+     {request.history.map(version=><div key={version.revision} className="mb-3 rounded-xl bg-paper p-3 text-sm">
+      <p className="font-semibold">{version.revision}차 제출본</p><p className="mt-1 whitespace-pre-wrap break-words">{version.note}</p>
       <div className="mt-2 flex flex-wrap gap-2">{[version.artifacts?.original,version.artifacts?.signed,...(version.evidence||[])].filter(Boolean).map(file=><button type="button" key={file.key} className="btn secondary" onClick={()=>onFile(file)}>{file.name}</button>)}</div>
-     </details>)}
-    </div>
-   </details>
+     </div>)}
+    </Fold>}
+   </Folds>
    <ErrorText value={error}/>
-   {!complete&&!stopped&&<div className="flex justify-end gap-4 text-sm">
-    {canEdit&&!needsChanges&&<button type="button" disabled={busy} className="text-brand underline" onClick={onEdit}>신청서 수정하기</button>}
-    <button type="button" disabled={busy} className="text-muted underline" onClick={onWithdraw}>신청 취소</button>
-   </div>}
+   {!complete&&!stopped&&<button type="button" disabled={busy} className="mx-auto block p-2.5 text-sm text-muted underline" onClick={onWithdraw}>신청 취소</button>}
   </div>
  </Modal>;
 }
-
-
 
 function ProfessorDetail({store,request:r,role,rows,status,canReviewTeam,canReviewCourse,onOpenSign,onClose,onFile}){
  const [pick,setPick]=useState(null),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -224,7 +217,7 @@ export default function RequestDetail({store,request:r,scope,onClose,onEdit}){
   <StudentRequestDetail request={r} status={status} teamName={r.teamReview.signerName||r.teamName||store.db.professors.find(p=>p.id===r.teamReview.professorId)?.name}
    professors={store.db.professors} logs={store.db.logs.filter(log=>log.requestId===r.id).slice(0,20)} canEdit={canEdit} busy={busy} error={error}
    onClose={onClose} onEdit={onEdit} onFile={setFile}
-   onWithdraw={()=>{if(confirm('신청을 취소할까요? 기록은 보존됩니다.'))void run(()=>store.act('withdraw',{id:r.id,revision:r.revision}));}}/>
+   onWithdraw={()=>{if(confirm('신청을 취소할까요? 처리 기록은 그대로 남아요.'))void run(()=>store.act('withdraw',{id:r.id,revision:r.revision}));}}/>
   {file&&<FilePreview store={store} file={file} onClose={()=>setFile(null)}/>}
  </>;
  return <>
