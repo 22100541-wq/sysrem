@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
-import {ChevronLeft, ChevronRight, Eye, Plus, Trash2, Upload, X} from 'lucide-react';
+import {Check, ChevronLeft, ChevronRight, Eye, Plus, Trash2, Upload, X} from 'lucide-react';
 
 import {Modal,Field,Note,ErrorText} from '../components/UI.jsx';
 import PdfViewer from '../components/PdfViewer.jsx';
@@ -12,6 +12,7 @@ import {isMedicalDocumentName,verifyMedicalPatient} from '../services/medical-da
 import {validateRequest,validateRequestReason,validateRequestCourses,validateRequestFiles,buildRequest,fmt,studentGrade,validDate} from '../lib/domain.js';
 import {prepareDocument} from '../services/pdf.js';
 import {createAttendanceForm,generatedAttendanceName} from '../services/attendance-form.js';
+import {dayLabel,periodLabel} from '../lib/status.js';
 const weekdays=['일','월','화','수','목','금','토'];
 
 function AbsenceDates({value,start,end,suggestedDates,onChange}){
@@ -104,7 +105,7 @@ function CourseRow({row,index,courses,professors,start,end,suggestedDates,medica
  );
  const subjects=[...new Map(matching.map(course=>[course.code,course])).values()];
  const sections=courses.filter(course=>course.code===code);
- return <fieldset className="rounded border border-line p-4">
+ return <fieldset className="rounded-2xl bg-white p-5 ring-1 ring-line">
   <legend className="px-1 text-sm font-semibold">신청 수업 {index+1}</legend>
   <div className="grid gap-3 sm:grid-cols-2">
    <div className="sm:col-span-2"><Field id={'cs-q'+index} label="과목 검색">
@@ -132,7 +133,21 @@ function CourseRow({row,index,courses,professors,start,end,suggestedDates,medica
  </fieldset>;
 }
 
-const steps = ['언제, 왜 결석했나요?', '어떤 수업에 빠졌나요?', '서류를 첨부해 주세요', '제출 내용을 확인해 주세요'];
+// 단계: 증빙 먼저 → 읽은 내용 확인 → 수업 → (필요할 때만) 첨부 → 제출 확인
+const UPLOAD=0,INFO=1,CLASSES=2,FILES=3,REVIEW=4;
+const steps=['진료확인서를 올려 주세요','이 내용이 맞나요?','어떤 수업에 빠졌나요?','서류를 첨부해 주세요','제출 내용을 확인해 주세요'];
+const subtitles=['이름·날짜·사유를 읽어서 다음 단계를 대신 채워 드려요','문서에서 읽은 내용이에요. 다르면 바로 고칠 수 있어요','','공인출석계 PDF와 증빙을 확인해 주세요','제출하면 팀 교수에게 먼저 전달돼요'];
+
+function InfoRow({label,value,sub,editing,onEdit,children}){
+ return <div className="border-t border-paper px-5 py-3.5">
+  <div className="flex min-h-11 items-center gap-3">
+   <span className="w-[76px] shrink-0 text-[15px] text-muted">{label}</span>
+   <span className="min-w-0 flex-1"><span className="block break-words text-base font-semibold">{value}</span>{sub&&<span className="mt-0.5 block break-words text-[13px] text-muted">{sub}</span>}</span>
+   {onEdit&&<button type="button" aria-expanded={editing} onClick={onEdit} className="shrink-0 rounded-[10px] bg-paper px-3 py-2 text-sm text-[#333D4B] hover:bg-line">{editing?'접기':'수정'}</button>}
+  </div>
+  {editing&&<div className="mt-3 space-y-3">{children}</div>}
+ </div>;
+}
 
 export default function RequestForm({store,existing,onClose}){
  const {me,db}=store;
@@ -143,7 +158,8 @@ export default function RequestForm({store,existing,onClose}){
   classes:existing?.reviews.map((v,key)=>({key,courseId:v.courseId,dates:v.dates.join(', ')}))||[{key:0,courseId:'',dates:''}],
   manual:existing?.manual?.name===generatedAttendanceName?null:existing?.manual||null,evidence:existing?.evidence||[],
  }));
- const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [step,setStep]=useState(existing?INFO:UPLOAD),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [manualEntry,setManualEntry]=useState(Boolean(existing)),[editing,setEditing]=useState({}),[manualCourse,setManualCourse]=useState(false),[dragging,setDragging]=useState(false);
  const [blob,setBlob]=useState(null),[consent,setConsent]=useState(false),[file,setFile]=useState(null);
  const [showReasons,setShowReasons]=useState(false),[medical,setMedical]=useState(null),[medicalIssue,setMedicalIssue]=useState('');
  const suggestedDates=medical&&f.evidence.includes(medical.attachment)?medical.dates:[];
@@ -156,8 +172,11 @@ export default function RequestForm({store,existing,onClose}){
  const canGenerate=/^[1-4]$/.test(f.reasonCode);
  const hasVerifiedUpload=medical&&f.evidence.includes(medical.attachment)&&f.reasonCode==='2';
  const skipAttachments=Boolean(hasVerifiedUpload&&(f.manual||grade)&&!editAttachments);
- const stepCount=skipAttachments?3:steps.length;
- const stepNumber=skipAttachments&&step===3?3:step+1;
+ // 증빙 단계에서는 자동 입력 경로(첨부 단계 생략)를 기준으로 단계 수를 보여 줘 숫자가 중간에 바뀌지 않게 한다
+ const expectSkip=skipAttachments||step===UPLOAD&&!manualEntry&&Boolean(f.manual||grade);
+ const visible=[...(existing?[]:[UPLOAD]),INFO,CLASSES,...(expectSkip?[]:[FILES]),REVIEW];
+ const stepCount=visible.length,stepNumber=Math.max(1,visible.indexOf(step)+1);
+ const previousStep=visible[visible.indexOf(step)-1];
  const heading=useRef(null),nextRowKey=useRef(f.classes.length),checkedEvidence=useRef(new WeakMap());
  const approved=approvedCourseIds(db.enrollments||[],me.id,db.courses);
  const previouslySelected=new Set((existing?.reviews||[]).map(review=>review.courseId));
@@ -192,7 +211,7 @@ export default function RequestForm({store,existing,onClose}){
   setStep(to);
  }
  useEffect(()=>{
-  if(step===0 && !heading.current?.dataset.visited){
+  if(step===visible[0] && !heading.current?.dataset.visited){
    heading.current.dataset.visited='true';
    return;
   }
@@ -226,6 +245,9 @@ export default function RequestForm({store,existing,onClose}){
     }
     return changes;
    });
+   setManualEntry(false);
+   setEditing(period?{}:{dates:true});
+   setStep(INFO);
   }catch(cause){
    setMedicalIssue(cause.message||'증빙에서 환자 이름을 읽지 못했어요. 다른 파일을 올려 주세요.');
   }finally{setBusy(false);}
@@ -295,28 +317,35 @@ export default function RequestForm({store,existing,onClose}){
  async function next(){
   if(busy)return;
   try{
-   if(step===0){
+   if(step===UPLOAD){
+    if(!medical||medicalIssue)throw Error('진료확인서를 올리거나, 진료가 아닌 사유를 선택해 주세요.');
+    move(INFO);return;
+   }
+   if(step===INFO){
     if(medicalIssue)return;
     validateRequestReason(f,me,db);
+    // 결석 요일과 맞는 승인된 수업은 미리 골라 둔다(학생이 해제할 수 있음)
+    if(!f.classes.some(row=>row.courseId))for(const {course,dates} of recommendations)if(dates.length)selectRecommendation(course.id,dates,true);
+    move(CLASSES);return;
    }
-   if(step===1||step===2){
+   if(step===CLASSES||step===FILES){
     try{
      if(!/^\d{4}$/.test(String(f.year))||Number(f.year)<2000||Number(f.year)>2100)throw Error('학년도를 확인하세요.');
      validateRequestCourses(requestForm,db);
     }catch(cause){
-     if(step===2)setStep(1);
+     if(step===FILES)setStep(CLASSES);
      throw cause;
     }
    }
-   const toReview=step===2||step===1&&skipAttachments;
-   if(!toReview){move(step+1);return;}
+   const toReview=step===FILES||step===CLASSES&&skipAttachments;
+   if(!toReview){move(FILES);return;}
    validateAttachmentInputs();
    setBusy(true);
    try{await verifyEvidenceNames();}catch(cause){
-    if(step===1){setEditAttachments(true);setStep(2);}
+    if(step===CLASSES){setEditAttachments(true);setStep(FILES);}
     throw cause;
    }finally{setBusy(false);}
-   move(3);
+   move(REVIEW);
    if(team&&!blob)void preview();
   }catch(e){setError(e.message);}
  }
@@ -324,7 +353,7 @@ export default function RequestForm({store,existing,onClose}){
  async function submit(e){
   e.preventDefault();
   if(busy)return;
-  if(step<steps.length-1){void next();return;}
+  if(step<REVIEW){void next();return;}
   if(!blob||!consent||!preparedManual)return;
   setBusy(true);setError('');const uploaded=[];
   try{
@@ -347,48 +376,105 @@ export default function RequestForm({store,existing,onClose}){
   </select></Field>
  </div>;
 
+ const recIds=new Set(recommendations.map(({course})=>course.id));
+ const manualRows=f.classes.map((row,index)=>({row,index})).filter(({row})=>!recIds.has(row.courseId));
+ const showManualRows=manualCourse||!recommendations.length||manualRows.some(({row})=>row.courseId);
+ const selectedCount=f.classes.filter(row=>row.courseId).length;
+ const absenceText=validDate(f.start)&&validDate(f.end)?periodLabel(f.start,f.end):'날짜를 골라 주세요';
+ const verified=Boolean(medical&&f.evidence.includes(medical.attachment)&&!medicalIssue);
+ const toggle=key=>setEditing(current=>({...current,[key]:!current[key]}));
+ const openReasons=manualEntry||editing.reason||!f.note.trim();
+ const openDates=manualEntry||editing.dates||!validDate(f.start)||!validDate(f.end);
+ const classesSubtitle=validDate(f.start)?`${absenceText}에 있는 내 수업을 골랐어요`:'결석한 날의 수업을 골라 주세요';
+ const nextLabel=step===CLASSES&&selectedCount?selectedCount+'개 선택 · 다음':step===INFO&&verified&&!manualEntry?'맞아요, 다음':'다음';
+ const pickFile=list=>{const file=list?.[0];if(file)void readEvidence(file);};
+
  return <Modal title={existing?'공인출석계 수정':'공인출석계 신청'} wide busy={busy} onClose={onClose}>
-  <form className="mx-auto max-w-3xl" noValidate onSubmit={submit}>
-   <progress className="h-2 w-full accent-brand" aria-label="신청서 작성 진행률" max={stepCount} value={stepNumber}/>
-   <p className="mt-2 text-xs font-semibold text-brand">{stepNumber} / {stepCount}</p>
-   <h3 ref={heading} tabIndex={-1} className="mb-5 mt-2 text-2xl font-bold">{steps[step]}</h3>
+  <form className="mx-auto max-w-[600px]" noValidate onSubmit={submit}>
+   <div className="mb-8 flex gap-1.5" role="progressbar" aria-label={`${stepCount}단계 중 ${stepNumber}단계`} aria-valuemin={1} aria-valuemax={stepCount} aria-valuenow={stepNumber}>
+    {visible.map((_,i)=><span key={i} className={'h-1 flex-1 rounded-full '+(i<stepNumber?'bg-brand':'bg-line')}/>)}
+   </div>
+   <p className="mb-2 text-sm text-muted">{stepNumber} / {stepCount}</p>
+   <h3 ref={heading} tabIndex={-1} className="text-[26px] font-extrabold tracking-tight">{step===INFO&&manualEntry?'언제, 왜 결석했나요?':steps[step]}</h3>
+   <p className="mb-7 mt-2 text-base leading-relaxed text-[#4E5968]">{step===CLASSES?classesSubtitle:step===INFO&&manualEntry?'결석 날짜와 사유를 적어 주세요':subtitles[step]}</p>
 
-   <section hidden={step!==0} className="space-y-4">
-    <div className="rounded-lg border border-line bg-paper p-4">
-     <label className="btn secondary cursor-pointer focus-within:ring-2 focus-within:ring-brand">
-      <Upload className="h-4 w-4" aria-hidden="true"/>진료확인서·진단서로 자동 입력
-      <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy}
-       onChange={event=>{void readEvidence(event.target.files[0]);event.target.value='';}}/>
-     </label>
-     <p className="mt-2 text-xs leading-5 text-muted">환자 이름이 신청자와 일치하면 비어 있는 날짜와 사유를 채워요. 문서는 브라우저에서 읽습니다.</p>
-     {busy&&!medical&&<p role="status" className="mt-2 text-sm text-muted">증빙에서 진료일을 확인하고 있어요…</p>}
-     {medicalIssue&&<div className="mt-2 rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-      <p role="alert">{medicalIssue}</p>
-      <button type="button" className="mt-2 text-xs font-semibold underline" onClick={()=>setMedicalIssue('')}>이 파일 사용 취소</button>
-     </div>}
-     {medical&&f.evidence.includes(medical.attachment)&&<p role="status" className="mt-2 text-sm leading-6 text-brand">
-      {medical.attachment.name} 첨부됨. {medical.period
-       ? '읽은 진료 기간: '+fmt(medical.period.start)+(medical.period.start===medical.period.end?'':' ~ '+fmt(medical.period.end))+'. 아래 입력과 같은지 확인해 주세요.'
-       : medical.dates.length?'진료일이 여러 개 있어요. 신청 기간을 확인해 직접 선택해 주세요.'
-       : '진료일을 자동으로 확인하지 못했어요. 신청 기간을 직접 선택해 주세요.'}
-     </p>}
+   <section hidden={step!==UPLOAD}>
+    {verified?<div className="flex items-center gap-3 rounded-3xl bg-white p-5 ring-1 ring-line">
+     <span className="flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-paper text-[10px] font-bold text-muted ring-1 ring-line">{/pdf/i.test(medical.attachment.mime)?'PDF':'IMG'}</span>
+     <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{medical.attachment.name}</span><span className="block text-[13px] text-emerald-700">환자 이름 확인됨 · {me.name}</span></span>
+     <label className="shrink-0 cursor-pointer rounded-[10px] bg-paper px-3 py-2 text-sm hover:bg-line">바꾸기<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy} onChange={e=>{pickFile(e.target.files);e.target.value='';}}/></label>
+    </div>:<label onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy)pickFile(e.dataTransfer.files);}}
+     className={'flex cursor-pointer flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-11 text-center focus-within:ring-2 focus-within:ring-brand '+(dragging?'border-brand bg-brand-light':'border-[#C9D3E6] bg-white hover:bg-[#F9FAFB]')}>
+     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-light"><Upload className="h-6 w-6 text-brand" aria-hidden="true"/></span>
+     <span className="text-[17px] font-bold">{busy?'문서를 읽고 있어요…':'파일을 끌어 놓거나 눌러서 선택'}</span>
+     <span className="text-sm text-muted">PDF, JPG, PNG · 10MB까지 · 사진 촬영도 돼요</span>
+     <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy} aria-label="진료확인서 파일 선택" onChange={e=>{pickFile(e.target.files);e.target.value='';}}/>
+    </label>}
+    {busy&&<p role="status" className="sr-only">증빙에서 이름과 진료일을 확인하고 있어요</p>}
+    {medicalIssue&&<div role="alert" className="mt-4 flex items-start gap-3 rounded-2xl bg-red-50 p-4">
+     <span aria-hidden="true" className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-alert text-[13px] font-extrabold text-white">!</span>
+     <span className="text-sm leading-relaxed text-red-900"><b>{medicalIssue}</b><br/>이름이 확인되어야 다음으로 넘어갈 수 있어요.</span>
+    </div>}
+    <div className="mt-4 flex items-start gap-3.5 rounded-2xl bg-white p-5">
+     <span aria-hidden="true" className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-paper text-[13px] font-bold text-[#4E5968]">i</span>
+     <span className="text-sm leading-relaxed text-[#4E5968]">환자 이름이 <b className="text-ink">내 프로필 이름({me.name})</b>과 같아야 다음으로 넘어갈 수 있어요. 파일은 이 브라우저에서만 읽어요.</span>
     </div>
-
-    <div className="grid gap-4 sm:grid-cols-2">
-     <Field id="rq-start" label="시작 날짜"><input id="rq-start" type="date" className="field" value={f.start} onChange={e=>update({start:e.target.value})}/></Field>
-     <Field id="rq-end" label="종료 날짜"><input id="rq-end" type="date" min={f.start} className="field" value={f.end} onChange={e=>update({end:e.target.value})}/></Field>
-    </div>
-    <Field id="rq-reason" label="공인출석 사유"><select id="rq-reason" className="field" value={f.reasonCode} onChange={e=>update({reasonCode:e.target.value})}>
-     {db.settings.reasons.map(item=><option key={item.code} value={item.code}>제{item.code}호 · {item.description}</option>)}
-    </select></Field>
-    <button type="button" aria-expanded={showReasons} className="text-xs text-brand underline" onClick={()=>setShowReasons(!showReasons)}>전체 사유 {showReasons?'접기':'보기'}</button>
-    {showReasons&&<ul className="space-y-2 rounded bg-paper p-4 text-xs leading-6">{db.settings.reasons.map(item=><li key={item.code}>제{item.code}호 · {item.description}</li>)}</ul>}
-    <Field id="rq-note" label="구체적 사유"><textarea id="rq-note" rows="3" maxLength="3000" className="field" placeholder="행사명 등 구체적 사유를 적어 주세요." value={f.note} onChange={e=>update({note:e.target.value})}/></Field>
+    <button type="button" disabled={busy} onClick={()=>{setManualEntry(true);setMedicalIssue('');setEditing({});if(f.reasonCode==='2'&&!f.note.trim())update({reasonCode:db.settings.reasons.find(r=>r.code!=='2')?.code||f.reasonCode});move(INFO);}}
+     className="mt-2 flex min-h-14 w-full items-center gap-2 rounded-xl px-1 text-left text-[15px] text-[#4E5968] hover:text-ink">
+     <span className="flex-1">진료가 아닌 사유예요 (경조사·대회 등)</span><ChevronRight className="h-[18px] w-[18px] text-[#B0B8C1]" aria-hidden="true"/>
+    </button>
    </section>
 
-   <section hidden={step!==1} className="space-y-4">
-    <details className="rounded border border-line px-4 py-3">
-     <summary className="cursor-pointer text-sm font-semibold">{f.year}학년도 {f.semester} · 학기 변경</summary>
+   <section hidden={step!==INFO}>
+    <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-line">
+     {verified&&!manualEntry&&<>
+      <div className="flex items-center gap-3 px-5 py-4">
+       <span className="flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-paper text-[10px] font-bold text-muted ring-1 ring-line">{/pdf/i.test(medical.attachment.mime)?'PDF':'IMG'}</span>
+       <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{medical.attachment.name}</span>
+       <button type="button" className="shrink-0 rounded-lg px-2 py-2 text-sm text-muted hover:text-ink" onClick={()=>move(UPLOAD)}>바꾸기</button>
+      </div>
+      <div className="mx-5 mb-4 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"><Check className="h-[18px] w-[18px] shrink-0" aria-hidden="true"/>환자 이름이 프로필과 같아요 · <b>{me.name}</b></div>
+      {!medical.period&&<p className="mx-5 mb-4 rounded-xl bg-paper px-3.5 py-3 text-sm text-[#4E5968]">{medical.dates.length?'진료일이 여러 개예요. 결석 기간을 직접 골라 주세요.':'진료일을 읽지 못했어요. 결석 날짜를 직접 골라 주세요.'}</p>}
+     </>}
+     <InfoRow label="결석 날짜" value={absenceText} sub={verified&&!manualEntry&&medical.period?'문서의 진료일에서 읽었어요':''} editing={openDates} onEdit={manualEntry?null:()=>toggle('dates')}>
+      <div className="grid gap-3 sm:grid-cols-2">
+       <Field id="rq-start" label="시작 날짜"><input id="rq-start" type="date" className="field" value={f.start} onChange={e=>update({start:e.target.value})}/></Field>
+       <Field id="rq-end" label="종료 날짜"><input id="rq-end" type="date" min={f.start} className="field" value={f.end} onChange={e=>update({end:e.target.value})}/></Field>
+      </div>
+     </InfoRow>
+     <InfoRow label="사유" value={reason?`제${reason.code}호 · ${reason.description.length>22?reason.description.slice(0,22)+'…':reason.description}`:'사유를 골라 주세요'} sub={f.note} editing={openReasons} onEdit={manualEntry?null:()=>toggle('reason')}>
+      <Field id="rq-reason" label="공인출석 사유"><select id="rq-reason" className="field" value={f.reasonCode} onChange={e=>update({reasonCode:e.target.value})}>
+       {db.settings.reasons.map(item=><option key={item.code} value={item.code}>제{item.code}호 · {item.description}</option>)}
+      </select></Field>
+      <button type="button" aria-expanded={showReasons} className="text-sm text-brand underline" onClick={()=>setShowReasons(!showReasons)}>전체 사유 {showReasons?'접기':'보기'}</button>
+      {showReasons&&<ul className="space-y-2 rounded-xl bg-paper p-4 text-[13px] leading-6">{db.settings.reasons.map(item=><li key={item.code}>제{item.code}호 · {item.description}</li>)}</ul>}
+      <Field id="rq-note" label="구체적 사유"><textarea id="rq-note" rows="3" maxLength="3000" className="field" placeholder="행사명 등 구체적 사유를 적어 주세요" value={f.note} onChange={e=>update({note:e.target.value})}/></Field>
+     </InfoRow>
+     <InfoRow label="학년" value={grade?grade+'학년':'프로필에 학년이 없어요'} sub={grade?'프로필에서 가져왔어요':'내 정보에 학년을 저장하거나, 작성한 PDF를 첨부 단계에서 올려 주세요'}/>
+    </div>
+   </section>
+
+   <section hidden={step!==CLASSES} className="space-y-3">
+    {recommendations.map(({course,dates})=>{
+     const on=f.classes.some(row=>row.courseId===course.id),professor=db.professors.find(p=>p.id===course.professorId);
+     return <label key={course.id} className={'flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[18px] bg-white px-5 py-3 focus-within:ring-2 focus-within:ring-brand '+(on?'ring-2 ring-brand':'ring-1 ring-line hover:bg-[#F9FAFB]')}>
+      <input type="checkbox" className="h-5 w-5 shrink-0" checked={on} onChange={event=>selectRecommendation(course.id,dates,event.target.checked)}/>
+      <span className="min-w-0 flex-1"><span className="block break-words text-base font-bold">{course.name} · {course.section}분반</span>
+       <span className="mt-0.5 block text-sm text-muted">{courseSchedule(course)}{professor&&' · '+professor.name+' 교수'}</span>
+       {!dates.length&&<span className="mt-0.5 block text-[13px] text-muted">기간이 길어 결석 날짜는 아래에서 골라 주세요</span>}</span>
+      {dates.length>0&&<span className="shrink-0 rounded-lg bg-brand-light px-2 py-1 text-xs font-bold text-brand">{dates.length===1?dayLabel(dates[0]):dates.length+'일'}</span>}
+     </label>;
+    })}
+    {!recommendations.length&&!store.live&&<p className="rounded-2xl bg-white p-5 text-[15px] leading-relaxed text-[#4E5968]">{approved.size?'결석한 요일에 있는 내 수업이 없어요. 보강 등은 아래에서 직접 고를 수 있어요.':'아직 등록 승인된 수업이 없어요. 교수님이 수강 등록을 수락하면 여기에 보여요.'}</p>}
+    {recommendations.length>0&&!showManualRows&&<button type="button" className="flex min-h-14 w-full items-center gap-2 rounded-2xl bg-white px-5 text-left text-[15px] text-[#4E5968] hover:bg-[#F9FAFB]" onClick={()=>setManualCourse(true)}><span className="flex-1">다른 수업 직접 고르기</span><ChevronRight className="h-[18px] w-[18px] text-[#B0B8C1]" aria-hidden="true"/></button>}
+    {showManualRows&&<div className="space-y-3">
+     {manualRows.map(({row,index})=><CourseRow key={f.year+':'+f.semester+':'+row.key} index={index} row={row} start={f.start} end={f.end} suggestedDates={suggestedDates} medicalDate={medicalDate} courses={offered} professors={db.professors}
+      onChange={value=>update(current=>({classes:current.classes.map((item,i)=>i===index?value:item)}))}
+      onDelete={()=>update(current=>({classes:current.classes.filter((_,i)=>i!==index)}))}/>)}
+     <button type="button" className="btn secondary" onClick={()=>{const key=nextRowKey.current++;update(current=>({classes:[...current.classes,{key,courseId:'',dates:''}]}));}}><Plus className="h-4 w-4"/>수업 추가</button>
+    </div>}
+    <details className="rounded-2xl bg-white px-5 py-3 text-sm">
+     <summary className="cursor-pointer text-muted">{f.year}학년도 {f.semester} · 학기 바꾸기</summary>
      <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field id="rq-year" label="학년도"><input id="rq-year" type="number" min="2000" max="2100" className="field" value={f.year} onChange={e=>update({year:e.target.value,classes:f.classes.map(row=>({...row,courseId:''}))})}/></Field>
       <Field id="rq-sem" label="수업 학기"><select id="rq-sem" className="field" value={f.semester} onChange={e=>update({semester:e.target.value,classes:f.classes.map(row=>({...row,courseId:''}))})}>
@@ -396,89 +482,62 @@ export default function RequestForm({store,existing,onClose}){
       </select></Field>
      </div>
     </details>
-   {!store.live&&<section className="space-y-2 rounded-lg border border-line bg-paper p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-     <h4 className="font-bold">결석일에 맞는 내 수업</h4>
-     <button type="button" className="text-xs font-semibold text-brand underline" onClick={()=>setCourseHelp(true)}>내 수업 등록 요청</button>
-    </div>
-    {recommendations.length?<ul className="divide-y divide-line">
-     {recommendations.map(({course,dates})=><li key={course.id}>
-      <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
-       <input type="checkbox" className="mt-1" checked={f.classes.some(row=>row.courseId===course.id)}
-        onChange={event=>selectRecommendation(course.id,dates,event.target.checked)}/>
-       <span className="min-w-0"><strong className="break-words">{course.name} · {course.section}분반</strong>
-        <span className="mt-1 block text-xs text-muted">{dates.length?dates.map(fmt).join(', '):'신청 기간이 길어 결석 날짜를 직접 선택해 주세요.'}</span>
-        <span className="mt-1 block text-xs text-muted">{courseSchedule(course)}</span>
-       </span>
-      </label>
-     </li>)}
-    </ul>:<p className="text-sm text-muted">{approved.size?'신청 기간의 요일과 일치하는 수업이 없어요. 보강 등은 아래에서 직접 선택할 수 있어요.':'교수님이 수강 등록을 수락하면 해당 요일의 수업이 여기에 표시돼요.'}</p>}
-   </section>}
-
-    <div className="space-y-3">{f.classes.map((row,index)=><CourseRow key={f.year+':'+f.semester+':'+row.key} index={index} row={row} start={f.start} end={f.end} suggestedDates={suggestedDates} medicalDate={medicalDate} courses={offered} professors={db.professors}
-     onChange={value=>update(current=>({classes:current.classes.map((item,i)=>i===index?value:item)}))}
-     onDelete={()=>update(current=>({classes:current.classes.filter((_,i)=>i!==index)}))}/>)}</div>
-    <button type="button" className="btn secondary" onClick={()=>{const key=nextRowKey.current++;update(current=>({classes:[...current.classes,{key,courseId:'',dates:''}]}));}}><Plus className="h-4 w-4"/>다른 수업 추가</button>
+    {!store.live&&<p className="px-1 pt-1 text-sm leading-relaxed text-muted">목록에 없는 수업은 교수님의 등록 승인이 필요해요. <button type="button" className="font-semibold text-brand underline" onClick={()=>setCourseHelp(true)}>내 수업에서 등록 요청하기</button></p>}
    </section>
 
-   <section hidden={step!==2} className="space-y-5">
-    <div className="space-y-3">
-     {canGenerate&&!f.manual&&<p className="text-sm text-brand">{grade
-      ? '내 정보의 학년과 신청 내용을 사용해 공인출석계 PDF를 자동 작성해요.'
-      : '내 정보에 학년을 저장하면 PDF를 자동 작성할 수 있어요. 작성한 PDF를 직접 첨부할 수도 있어요.'}</p>}
+   <section hidden={step!==FILES} className="space-y-5">
+    <div className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-line">
+     <h4 className="font-bold">공인출석계 PDF</h4>
+     {canGenerate&&!f.manual&&<p className="text-sm text-[#4E5968]">{grade
+      ? '내 정보의 학년과 신청 내용으로 PDF를 자동으로 만들어요.'
+      : '내 정보에 학년을 저장하면 PDF를 자동으로 만들 수 있어요. 작성한 PDF를 직접 올려도 돼요.'}</p>}
      {canGenerate&&grade&&!f.manual ? <details>
-      <summary className="cursor-pointer text-sm text-brand">이미 작성한 PDF 첨부하기</summary>
+      <summary className="cursor-pointer text-sm text-brand">이미 작성한 PDF 올리기</summary>
       <div className="mt-2">{manualField}</div>
      </details> : manualField}
-     {f.manual&&<div className="mt-2 flex gap-3"><button type="button" className="min-w-0 flex-1 break-all text-left text-sm text-brand" onClick={()=>setFile(f.manual)}>{f.manual.name}</button><button type="button" disabled={busy} aria-label="공인출석계 PDF 삭제" onClick={()=>update({manual:null})}><Trash2 className="h-4 w-4"/></button></div>}
+     {f.manual&&<div className="flex gap-3"><button type="button" className="min-w-0 flex-1 break-all text-left text-sm text-brand" onClick={()=>setFile(f.manual)}>{f.manual.name}</button><button type="button" disabled={busy} aria-label="공인출석계 PDF 삭제" onClick={()=>update({manual:null})}><Trash2 className="h-4 w-4"/></button></div>}
     </div>
-
-    <div>
-     <h4 className="mb-2 font-semibold">증빙자료</h4>{f.reasonCode==='2'&&<p className="mb-2 text-xs text-muted">환자 이름이 확인되는 본인 명의의 서류를 첨부해 주세요.</p>}
-     {f.reasonCode==='9'&&<Note>조기취업인 경우 재직증명서와 건강보험자격득실확인서(직장가입자)를 첨부하세요.</Note>}
-     <div className="mt-2 rounded border border-dashed border-line bg-paper p-4 text-center" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void add(e.dataTransfer.files,'evidence');}}>
-      <p className="mb-2 text-xs text-muted">PDF·JPG·PNG · 각 10MB 이하 · 최대 10개</p>
+    <div className="rounded-3xl bg-white p-5 ring-1 ring-line">
+     <h4 className="font-bold">증빙자료</h4>{f.reasonCode==='2'&&<p className="mt-1 text-sm text-muted">환자 이름이 확인되는 본인 명의의 서류를 첨부해 주세요.</p>}
+     {f.reasonCode==='9'&&<div className="mt-2"><Note>조기취업인 경우 재직증명서와 건강보험자격득실확인서(직장가입자)를 첨부하세요.</Note></div>}
+     <div className="mt-3 rounded-2xl border-2 border-dashed border-[#C9D3E6] p-5 text-center" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void add(e.dataTransfer.files,'evidence');}}>
       <label className="btn secondary cursor-pointer focus-within:ring-2 focus-within:ring-brand"><Upload className="h-4 w-4" aria-hidden="true"/>증빙 파일 추가<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy} onChange={e=>{void add(e.target.files,'evidence');e.target.value='';}}/></label>
+      <p className="mt-2 text-[13px] text-muted">PDF·JPG·PNG · 각 10MB 이하 · 최대 10개</p>
      </div>
-     <ul className="divide-y divide-line">{f.evidence.map((item,i)=><li key={item.key||i} className="flex gap-3 py-2">
+     <ul className="mt-2 divide-y divide-line">{f.evidence.map((item,i)=><li key={item.key||i} className="flex gap-3 py-2.5">
       <button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-brand" onClick={()=>setFile(item)}>{item.name}</button>
       <button type="button" disabled={busy} aria-label={item.name+' 삭제'} onClick={()=>update(current=>({evidence:current.evidence.filter((_,j)=>i!==j)}))}><Trash2 className="h-4 w-4"/></button>
      </li>)}</ul>
     </div>
    </section>
 
-   {step===3&&<section className="space-y-4">
-    <dl className="space-y-3 rounded border border-line bg-paper p-4 text-sm">
-     <div><dt className="font-semibold">신청자</dt><dd className="mt-1 break-words">{me.name} · {me.studentNumber}{grade&&' · '+grade+'학년'}</dd></div>
-     <div><dt className="font-semibold">신청 기간과 사유</dt><dd className="mt-1">{f.start} ~ {f.end} · 제{f.reasonCode}호</dd><dd className="mt-1 break-words text-muted">{reason?.description} · {f.note}</dd></div>
-     <div><dt className="font-semibold">수업별 결석 날짜</dt><dd className="mt-1"><ul className="space-y-2">{requestForm.classes.map(row=>{
-      const course=offered.find(item=>item.id===row.courseId);
-      const professor=db.professors.find(item=>item.id===course?.professorId);
-      return <li key={row.courseId} className="break-words">{course?.name} · {course?.section}분반{professor&&' · '+professor.name}<span className="block text-muted">{row.dates}</span></li>;
-     })}</ul></dd></div>
-          <div><dt className="font-semibold">첨부</dt><dd className="mt-1 break-words">{f.manual?.name||generatedAttendanceName} · 증빙 {f.evidence.length}개</dd>
-      <dd><button type="button" disabled={busy} className="mt-1 text-xs text-brand underline" onClick={()=>{setEditAttachments(true);move(2);}}>첨부 변경</button></dd>
-     </div>
-     <div><dt className="font-semibold">제출 대상</dt><dd className="mt-1">{team ? team.name+' 팀교수 검토 후 강의 담당 교수에게 전달' : '담당 팀교수를 선택해 주세요.'}</dd></div>
-    </dl>
-    {team ? !existing&&<details><summary className="cursor-pointer text-sm text-brand">담당 팀교수 변경</summary>{teamFields}</details> : teamFields}
-    {busy&&!blob&&<p role="status" className="text-sm text-muted">제출 PDF를 준비하고 있어요.</p>}
-    {blob ? <details className="rounded border border-line p-3"><summary className="cursor-pointer text-sm font-semibold">제출 PDF 보기</summary><div className="mt-3"><PdfViewer blob={blob}/></div></details>
-     : team&&!busy&&<button type="button" className="btn secondary" onClick={preview}><Eye className="h-4 w-4"/>제출 PDF 준비</button>}
-    <label className="flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1" disabled={!blob||busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/>
-     <span>신청 내용과 첨부자료를 확인했으며, 팀교수와 강의 담당 교수에게 제공하는 데 동의합니다.</span>
+   {step===REVIEW&&<section className="space-y-4">
+    <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-line">
+     <InfoRow label="신청자" value={me.name+' · '+me.studentNumber} sub={grade?grade+'학년':''}/>
+     <InfoRow label="결석 날짜" value={absenceText}/>
+     <InfoRow label="사유" value={reason?`제${reason.code}호 · ${reason.description}`:''} sub={f.note}/>
+     <InfoRow label="수업" value={requestForm.classes.map(row=>{const course=offered.find(item=>item.id===row.courseId);return course?course.name+' '+course.section+'분반':'';}).filter(Boolean).join(', ')}
+      sub={requestForm.classes.map(row=>row.dates.split(',').map(v=>v.trim()).filter(Boolean).map(dayLabel).join(', ')).filter(Boolean).join(' / ')}/>
+     <InfoRow label="첨부" value={(f.manual?.name||'공인출석계 자동 작성')+' · 증빙 '+f.evidence.length+'개'} editing={false} onEdit={()=>{setEditAttachments(true);move(FILES);}}/>
+     <InfoRow label="팀 교수" value={team?team.name+' 교수':'선택해 주세요'} sub={team?'서명 후 담당 교수에게 전달돼요':''}/>
+    </div>
+    {team ? !existing&&<details className="rounded-2xl bg-white px-5 py-3"><summary className="cursor-pointer text-sm text-muted">팀 교수 바꾸기</summary>{teamFields}</details> : <div className="rounded-2xl bg-white p-5">{teamFields}</div>}
+    {busy&&!blob&&<p role="status" className="text-sm text-muted">제출할 PDF를 만들고 있어요</p>}
+    {blob ? <details className="rounded-2xl bg-white px-5 py-3"><summary className="cursor-pointer text-sm font-semibold">제출 PDF 미리보기</summary><div className="mt-3"><PdfViewer blob={blob}/></div></details>
+     : team&&!busy&&<button type="button" className="btn secondary" onClick={preview}><Eye className="h-4 w-4"/>제출 PDF 만들기</button>}
+    <label className="flex items-start gap-3 rounded-2xl bg-white p-5 text-[15px] leading-6"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" disabled={!blob||busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/>
+     <span>신청 내용과 첨부자료를 확인했고, 팀 교수와 담당 교수에게 제공하는 데 동의해요.</span>
     </label>
    </section>}
 
    <ErrorText value={error}/>
-   <div className="mt-6 flex justify-between gap-3 border-t border-line pt-4">
-    <button type="button" className="btn secondary" disabled={busy} onClick={()=>step===0?onClose():move(step===3&&skipAttachments?1:step-1)}>{step===0?'취소':'이전'}</button>
-    {step<3 ? <button key="next" type="button" className="btn primary" disabled={busy||(step===0&&!!medicalIssue)} onClick={next}>다음</button>
-     : <button key="submit" type="submit" className="btn primary" disabled={busy||!blob||!consent}>{busy?'처리 중…':'팀교수에게 제출'}</button>}
+   <div className="mt-8 flex gap-2">
+    <button type="button" className="btn secondary h-14 rounded-2xl px-6" disabled={busy} onClick={()=>previousStep===undefined?onClose():move(previousStep)}>{previousStep===undefined?'취소':'이전'}</button>
+    {step<REVIEW ? <button key="next" type="button" className="btn primary h-14 flex-1 rounded-2xl text-[17px]" disabled={busy||(step===UPLOAD&&!verified)||(step===INFO&&!!medicalIssue)} onClick={next}>{nextLabel}</button>
+     : <button key="submit" type="submit" className="btn primary h-14 flex-1 rounded-2xl text-[17px]" disabled={busy||!blob||!consent}>{busy?'처리 중…':'팀 교수에게 제출'}</button>}
    </div>
   </form>
   {courseHelp&&<Modal title="내 수업" wide onClose={()=>setCourseHelp(false)}><StudentEnrollments store={store}/></Modal>}
   {file&&<FilePreview store={store} file={file} onClose={()=>setFile(null)}/>}
  </Modal>;
 }
-

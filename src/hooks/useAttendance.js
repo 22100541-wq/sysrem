@@ -29,7 +29,7 @@ export function useAttendance(){
  const me=live?db?.me:role==='student'?student:role==='admin'?{id:'demo-admin',name:'관리자',roles:['admin'],accountStatus:'활성'}:db?.professors.find(p=>p.id===profId);
  async function act(name,args={}){
   if(busy.current)throw Error('이전 작업을 처리 중입니다.');busy.current=true;
-  try{if(live)await api(name,args);else await action(name,args,{...me,role});await refresh();setNotice(live?'서버에 반영했습니다.':'로컬 시연에 반영했습니다. 실제 이메일은 발송하지 않았습니다.');}
+  try{if(live)await api(name,args);else await action(name,args,{...me,role});await refresh();setNotice(live?'반영했어요.':'반영했어요. 시연이라 실제 이메일은 보내지 않았어요.');}
   finally{busy.current=false;}
  }
  async function upload(file,kind){
