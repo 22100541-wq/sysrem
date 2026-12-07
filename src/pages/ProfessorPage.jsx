@@ -7,8 +7,8 @@ import {Chevron,Count,StatusChip} from '../components/UI.jsx';
 export default function ProfessorPage({store,onOpen,go}){
  const {db,me,live}=store,s=professorSummary(db,me,live);
  const rows=[
-  s.team&&{key:'sign',label:'팀 학생 서명',hint:'증빙을 보고 PDF에 서명해 주세요',count:s.sign.length,to:()=>s.sign.length===1?onOpen(s.sign[0].id,'team'):go('team','팀교수 검토 중')},
-  s.professor&&{key:'check',label:'담당 수업 확인',hint:'내 수업의 공인출석계를 확인해 주세요',count:s.check.length,to:()=>s.check.length===1?onOpen(s.check[0].id,'professor'):go('classes','수업별 확인 중')},
+  s.team&&{key:'sign',label:'팀 학생 서명',hint:'증빙을 보고 PDF에 서명해 주세요',count:s.sign.length,to:()=>s.sign.length===1?onOpen(s.sign[0].id,'team'):go('team','mine')},
+  s.professor&&{key:'check',label:'담당 수업 확인',hint:'내 수업의 공인출석계를 확인해 주세요',count:s.check.length,to:()=>s.check.length===1?onOpen(s.check[0].id,'professor'):go('classes','mine')},
   s.professor&&!live&&{key:'enroll',label:'수강 등록 요청',hint:'학생이 보낸 수업 등록을 승인해 주세요',count:s.enroll.length,to:()=>go('enrollments')},
  ].filter(Boolean);
  return <div className="flex flex-col gap-5">

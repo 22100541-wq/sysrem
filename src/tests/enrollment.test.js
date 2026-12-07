@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {initial} from '../data/demo.js';
 import {catalogCourses,catalogProfessors} from '../data/demo-catalog.js';
 import {action,courses,KEY,load} from '../services/local.js';
-import {approvedCourseIds,courseDateMatches,enrollmentStatus} from '../lib/enrollment.js';
+import {approvedCourseIds,courseDateMatches,enrollmentStatus,sectionRequest} from '../lib/enrollment.js';
 
 function store(seed=initial()){
  const cache=new Map([[KEY,JSON.stringify(seed)]]);
@@ -59,5 +59,16 @@ describe('로컬 수강 등록 및 수업 추천',()=>{
   const requested=await action('requestEnrollment',{courseId:course.id},student);
   expect(requested.enrollments[0].status).toBe(enrollmentStatus.pending);
  });
+ it('같은 과목의 한 분반만 요청되고 다른 분반에는 상태를 복사하지 않는다',()=>{
+  const one={id:'c-01',code:'X100',year:'2026',semester:'2학기',section:'01'};
+  const two={id:'c-02',code:'X100',year:'2026',semester:'2학기',section:'02'};
+  const other={id:'c-99',code:'Y200',year:'2026',semester:'2학기',section:'01'};
+  const byId=new Map([one,two,other].map(c=>[c.id,c]));
+  const entries=[{id:'e1',courseId:'c-01',section:'01',status:enrollmentStatus.pending}];
+  expect(sectionRequest(one,entries,byId)).toEqual({own:entries[0],sibling:null});
+  expect(sectionRequest(two,entries,byId)).toEqual({own:null,sibling:entries[0]});
+  expect(sectionRequest(other,entries,byId)).toEqual({own:null,sibling:null});
+  const rejected=[{...entries[0],status:enrollmentStatus.rejected}];
+  expect(sectionRequest(two,rejected,byId)).toEqual({own:null,sibling:null});
+ });
 });
-

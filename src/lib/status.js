@@ -10,7 +10,6 @@ const LABELS={
  '반려':'반려',
  '신청 취소':'신청 취소',
 };
-export const FILTERS=['전체','보완 요청','팀교수 검토 중','수업별 확인 중','최종 확인 완료','반려','신청 취소'];
 export const statusLabel=value=>LABELS[value]||value;
 
 // 내 차례(빨강), 기다림(회색), 완료(초록)
@@ -79,4 +78,30 @@ export function periodLabel(start,end){
  if(!end||start===end)return dayLabel(start);
  const days=Math.round((new Date(end+'T12:00:00Z')-new Date(start+'T12:00:00Z'))/86400000)+1;
  return `${dayLabel(start)} ~ ${dayLabel(end)} · ${days}일`;
+}
+
+// 목록 필터 탭: 내부 상태값 대신 "끝났는지, 아직인지"로 묶어 보여 준다.
+export const GROUPS=[
+ {key:'all',label:'전체',test:()=>true},
+ {key:'mine',label:'내 차례',professorOnly:true,urgent:true},
+ {key:'progress',label:'진행 중',test:v=>v==='팀교수 검토 중'||v==='수업별 확인 중'},
+ {key:'fix',label:'보완 필요',test:v=>v==='보완 요청',urgent:true},
+ {key:'done',label:'완료',test:v=>v==='최종 확인 완료'},
+ {key:'closed',label:'반려·취소',test:v=>v==='반려'||v==='신청 취소'},
+];
+const LEGACY_FILTER={'전체':'all','보완 요청':'fix','팀교수 검토 중':'mine','수업별 확인 중':'mine','최종 확인 완료':'done','반려':'closed','신청 취소':'closed'};
+export const groupKey=value=>LEGACY_FILTER[value]||(GROUPS.some(g=>g.key===value)?value:'all');
+
+// 목록용 짧은 날짜: 12월 1일(화) / 12월 1일(화) 외 2일
+export function shortPeriod(start,end){
+ if(!start)return '';
+ if(!end||start===end)return dayLabel(start);
+ const days=Math.round((new Date(end+'T12:00:00Z')-new Date(start+'T12:00:00Z'))/86400000)+1;
+ return `${dayLabel(start)} 외 ${days-1}일`;
+}
+// 신청일: 올해면 "12월 2일", 다른 해면 "2025. 12. 2."
+export function submittedLabel(value){
+ if(!/^\d{4}-\d{2}-\d{2}/.test(value||''))return value||'';
+ const [y,m,d]=value.slice(0,10).split('-').map(Number);
+ return y===new Date().getFullYear()?`${m}월 ${d}일`:`${y}. ${m}. ${d}.`;
 }

@@ -31,3 +31,15 @@ export function courseDateMatches(courses,start,end,explicitDates=[]){
  });
 }
 
+
+// 검색 목록의 한 분반에 대해: 이 분반 자체의 요청(own)과, 같은 학기 같은 과목의 다른 분반 요청(sibling)을 따로 찾는다.
+// 요청은 분반 하나에만 걸리므로, 다른 분반에는 상태를 복사하지 않고 "몇 분반 요청함"만 알려 준다.
+export function sectionRequest(course,entries,coursesById){
+ const live=entries.filter(entry=>entry.status!==enrollmentStatus.rejected);
+ const own=live.find(entry=>entry.courseId===course.id)||null;
+ const sibling=own?null:live.find(entry=>{
+  const other=coursesById.get(entry.courseId);
+  return entry.courseId!==course.id&&other&&other.code===course.code&&other.year===course.year&&other.semester===course.semester;
+ })||null;
+ return {own,sibling};
+}
