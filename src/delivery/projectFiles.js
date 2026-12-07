@@ -11,6 +11,7 @@ import file8 from '../components/FilePreview.jsx?raw';
 import file9 from '../components/Layout.jsx?raw';
 import file10 from '../components/PdfViewer.jsx?raw';
 import file11 from '../components/RequestList.jsx?raw';
+import studentProgress from '../components/StudentRequestProgress.jsx?raw';
 import file12 from '../components/Signature.jsx?raw';
 import file13 from '../components/StudentFields.jsx?raw';
 import file14 from '../components/TeamReview.jsx?raw';
@@ -56,6 +57,7 @@ export const files = {
   'src/components/Layout.jsx': file9,
   'src/components/PdfViewer.jsx': file10,
   'src/components/RequestList.jsx': file11,
+  'src/components/StudentRequestProgress.jsx': studentProgress,
   'src/components/Signature.jsx': file12,
   'src/components/StudentFields.jsx': file13,
   'src/components/TeamReview.jsx': file14,
