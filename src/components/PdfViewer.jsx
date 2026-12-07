@@ -19,7 +19,7 @@ function Page({doc,index,scale,target,onSign,signature}){
   <canvas ref={ref} aria-label={`PDF ${index+1}쪽`}/>
   {signable&&<button type="button" onClick={onSign} className={'absolute border-2 border-dashed border-blue-500 text-xs font-bold text-brand '+(signature?'':'bg-brand-light/80')}
    style={position(target.x,target.y,target.w,target.h)} aria-label="팀교수 서명란 열기">
-   {!signature&&(target.w<150?'서명':'팀교수 서명란 · 눌러서 서명')}
+   {!signature&&(target.w<150?'서명':'여기에 서명')}
   </button>}
   {signable&&signature&&<img src={signature} alt="팀교수 서명 미리보기" className="pointer-events-none absolute object-contain"
    style={target.w<150?position(target.x+4,target.y+4,target.w-8,target.h-8):position(target.x+285,target.y+30,140,43)}/>}

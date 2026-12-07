@@ -1,10 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ChevronRight} from 'lucide-react';
-import {Modal,Field,ErrorText} from './UI.jsx';
+import {Modal,ErrorText} from './UI.jsx';
+import DocumentTabs from './DocumentTabs.jsx';
+import {ActionRow,Card,Facts,Folds,ReasonForm,ReviewGrid,ReviewHeader} from './ReviewLayout.jsx';
+import {periodLabel} from '../lib/status.js';
 import Signature from './Signature.jsx';
-import PdfViewer from './PdfViewer.jsx';
-import FilePreview from './FilePreview.jsx';
-import {fmt} from '../lib/domain.js';
 import {digest} from '../services/pdf.js';
 
 export default function TeamReview({store,request,onClose,onDetails}){
@@ -12,7 +12,6 @@ export default function TeamReview({store,request,onClose,onDetails}){
  const [signature,setSignature]=useState('');
  const [decision,setDecision]=useState('');
  const [feedback,setFeedback]=useState('');
- const [file,setFile]=useState(null);
  const [busy,setBusy]=useState(false);
  const [loadError,setLoadError]=useState('');
  const [error,setError]=useState('');
@@ -21,7 +20,6 @@ export default function TeamReview({store,request,onClose,onDetails}){
  const evidence=request.evidence||[];
  const originalFile=request.artifacts?.original;
  const canSign=Boolean(original&&request.signatureTarget);
- const period=request.start===request.end?fmt(request.start):[fmt(request.start),fmt(request.end)].join(' ~ ');
  const subject=request.reviews[0]?.courseName||'';
  const courses=request.reviews.length>1?subject+' 외 '+(request.reviews.length-1)+'개':subject||'미등록';
 
@@ -60,66 +58,35 @@ export default function TeamReview({store,request,onClose,onDetails}){
   setDecision(result);setFeedback('');setError('');
  }
 
- return <Modal title="공인출석계 검토" wide width="max-w-7xl" backLabel="팀 학생 신청 목록" busy={busy} onClose={onClose}>
-  <div className="space-y-4">
-   <div className="flex flex-wrap items-center justify-between gap-2">
-    <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">팀교수 서명 대기</span>
-    {onDetails&&<button type="button" disabled={busy} onClick={onDetails} className="text-sm text-brand underline">신청 상세 보기</button>}
-   </div>
-   <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line bg-paper px-4 py-3 lg:grid-cols-[1fr_1fr_1.3fr_1fr]">
-    {[
-     ['학생',[student.name,student.studentNumber].filter(Boolean).join(' · ')],
-     ['결석 기간',period],
-     ['사유',request.note||request.reasonDescription||request.reason],
-     ['수업',courses],
-    ].map(([label,value])=><div key={label} className="min-w-0">
-     <dt className="text-xs text-muted">{label}</dt><dd className="mt-1 line-clamp-2 break-words text-sm font-semibold" title={value}>{value||'미등록'}</dd>
-    </div>)}
-   </dl>
+ const docs=[
+  original&&{id:'original',label:'공인출석계',file:originalFile,blob:original,pdf:{target:request.signatureTarget,signature,onSign:()=>pad.current?.querySelector('canvas')?.focus()}},
+  ...evidence.map((f,i)=>({id:'e'+i,label:evidence.length>1?'증빙 '+(i+1):'증빙자료',file:f})),
+ ];
+ const facts=[
+  ['학생',[student.name,student.studentNumber].filter(Boolean).join(' · '),[student.department||student.majorDepartment,student.year&&student.year+'학년'].filter(Boolean).join(' ')],
+  ['결석 날짜',periodLabel(request.start,request.end)],
+  ['수업',request.reviews.map(v=>v.courseName+(v.section?' '+v.section+'분반':'')).join(', ')],
+  ['사유',request.reasonDescription?`${request.reasonDescription} (제${request.reasonCode}호)`:request.reason,request.note&&request.note!==request.reason?request.note:''],
+  request.revision>1&&['제출',request.revision+'차 제출본','이전 보완 요청을 반영해 다시 냈어요'],
+ ];
 
-   <div className="grid items-start gap-4 lg:grid-cols-[1.15fr_1fr]">
-    <section className="min-w-0 overflow-hidden rounded-lg border border-line" aria-labelledby="team-pdf-title">
-     <h3 id="team-pdf-title" className="bg-brand px-4 py-3 font-bold text-white">공인출석계 PDF</h3>
-     {loadError?<div className="px-4"><ErrorText value={loadError}/></div>
-      : original?<PdfViewer blob={original} target={request.signatureTarget} signature={signature} compact onSign={()=>pad.current?.querySelector('canvas')?.focus()}/>
-      : <p role="status" className="bg-paper p-8 text-center text-sm text-muted">PDF 불러오는 중…</p>}
-    </section>
-
-    <section className="min-w-0 overflow-hidden rounded-lg border border-line" aria-labelledby="team-sign-title">
-     <h3 id="team-sign-title" className="bg-brand px-4 py-3 font-bold text-white">팀교수 서명</h3>
-     <div className="space-y-4 p-4">
-      {evidence.length===1&&<button type="button" className="flex w-full items-center justify-between gap-2 rounded-md bg-paper p-3 text-left text-sm text-brand" onClick={()=>setFile(evidence[0])}>증빙자료 1건 보기<ChevronRight className="h-4 w-4" aria-hidden="true"/></button>}
-      {evidence.length>1&&<details className="rounded-md bg-paper p-3 text-sm text-brand">
-       <summary className="cursor-pointer">증빙자료 {evidence.length}건 보기</summary>
-       <ul className="mt-2 space-y-2">{evidence.map(item=><li key={item.key}><button type="button" className="break-all text-left underline" onClick={()=>setFile(item)}>{item.name}</button></li>)}</ul>
-      </details>}
-
-      {decision ? <form onSubmit={event=>{event.preventDefault();void save(decision);}}>
-       <Field id="team-comment" label={decision+' 사유'}>
-        <textarea ref={feedbackInput} id="team-comment" className="field" rows={4} maxLength={2000} value={feedback} disabled={busy} onChange={event=>setFeedback(event.target.value)} placeholder="학생이 확인할 사유를 입력해 주세요."/>
-       </Field>
-       <ErrorText value={error}/>
-       <div className="mt-3 flex justify-end gap-2">
-        <button type="button" className="btn secondary" disabled={busy} onClick={()=>choose('')}>취소</button>
-        <button type="submit" className="btn primary" disabled={busy||!feedback.trim()}>{busy?'저장 중…':decision==='반려'?'반려 확정':'보완 요청 보내기'}</button>
-       </div>
-      </form> : <>
-       <div ref={pad}><Signature value={signature} disabled={busy||!canSign} onChange={setSignature}/></div>
-       <p className="text-xs leading-5 text-muted">서명은 PDF의 팀교수 칸에 들어갑니다.</p>
-       {original&&!request.signatureTarget&&<ErrorText value="이 문서에 팀교수 서명 위치가 등록되어 있지 않습니다."/>}
-       <ErrorText value={error}/>
-       <button type="button" className="btn primary w-full" disabled={busy||!canSign||!signature} onClick={()=>void save('승인 완료')}>{busy?'승인 중…':'서명하고 승인'}</button>
-       <div className="flex justify-center gap-4 text-sm">
-        <button type="button" disabled={busy} onClick={()=>choose('보완 요청')} className="text-brand underline">보완 요청</button>
-        <span aria-hidden="true" className="text-line">|</span>
-        <button type="button" disabled={busy} onClick={()=>choose('반려')} className="text-red-700 underline">반려</button>
-       </div>
-      </>}
-     </div>
-    </section>
-   </div>
-  </div>
-  {file&&<FilePreview store={store} file={file} onClose={()=>setFile(null)}/>}
+ return <Modal title={`${student.name} · ${courses}`} wide width="max-w-6xl" busy={busy} onClose={onClose}>
+  <ReviewHeader chip="내 서명 차례" subtitle={`${periodLabel(request.start,request.end)} 결석 · ${request.reasonDescription||request.reason||''}`}/>
+  {loadError&&<ErrorText value={loadError}/>}
+  <ReviewGrid document={!original&&!loadError?<section className="rounded-3xl bg-white p-10 text-center text-sm text-muted ring-1 ring-line" role="status">서류를 불러오는 중이에요</section>:<DocumentTabs key={request.id+':'+request.revision+':'+Boolean(original)} store={store} items={docs}/>}>
+   <Card title="확인할 내용"><Facts items={facts}/></Card>
+   <Card title={decision||'서명'} hint={decision?'':'서명은 PDF의 팀교수 확인 칸에 들어가요'} strong>
+    {decision?<>
+     <ReasonForm decision={decision} value={feedback} onChange={setFeedback} busy={busy} inputRef={feedbackInput} onCancel={()=>choose('')} onSubmit={()=>void save(decision)}/>
+     <ErrorText value={error}/>
+    </>:<>
+     <div ref={pad}><Signature value={signature} disabled={busy||!canSign} onChange={setSignature}/></div>
+     {original&&!request.signatureTarget&&<ErrorText value="이 문서에는 팀교수 서명 위치가 없어요."/>}
+     <ErrorText value={error}/>
+     <div className="mt-4"><ActionRow primary="서명하고 승인" busy={busy} disabled={!canSign||!signature} onPrimary={()=>void save('승인 완료')} onFix={()=>choose('보완 요청')} onReject={()=>choose('반려')}/></div>
+    </>}
+   </Card>
+  </ReviewGrid>
+  {onDetails&&<Folds><button type="button" disabled={busy} onClick={onDetails} className="tap flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-[15px]"><span className="flex-1">신청 전체 정보 · 처리 이력</span><ChevronRight className="h-4 w-4 text-[#B0B8C1]" aria-hidden="true"/></button></Folds>}
  </Modal>;
 }
-

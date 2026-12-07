@@ -66,3 +66,17 @@ export function professorSummary(db,me,live){
 const SEEN='handong-attendance-seen:';
 export function readSeen(id){try{return localStorage.getItem(SEEN+id)||'';}catch{return '';}}
 export function writeSeen(id,at){try{localStorage.setItem(SEEN+id,at);}catch{/* 저장이 막힌 브라우저에서는 이번 화면에서만 읽음 처리 */}}
+
+const WEEK=['일','월','화','수','목','금','토'];
+// "2026-12-01" → "12월 1일(화)"
+export function dayLabel(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return value||'';
+ const d=new Date(value+'T12:00:00Z');
+ return `${d.getUTCMonth()+1}월 ${d.getUTCDate()}일(${WEEK[d.getUTCDay()]})`;
+}
+export function periodLabel(start,end){
+ if(!start)return '';
+ if(!end||start===end)return dayLabel(start);
+ const days=Math.round((new Date(end+'T12:00:00Z')-new Date(start+'T12:00:00Z'))/86400000)+1;
+ return `${dayLabel(start)} ~ ${dayLabel(end)} · ${days}일`;
+}

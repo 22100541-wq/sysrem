@@ -3,6 +3,8 @@ import demoCatalog from '../data/demo-catalog.js?raw';
 import enrollmentLogic from '../lib/enrollment.js?raw';
 import statusLogic from '../lib/status.js?raw';
 import studentHome from '../pages/StudentHome.jsx?raw';
+import documentTabs from '../components/DocumentTabs.jsx?raw';
+import reviewLayout from '../components/ReviewLayout.jsx?raw';
 import enrollmentPage from '../pages/EnrollmentPage.jsx?raw';
 import medicalDatesTest from '../tests/medical-dates.test.js?raw';
 import medicalDates from '../services/medical-dates.js?raw';
@@ -67,6 +69,8 @@ export const files = {
   'src/components/PdfViewer.jsx': file10,
   'src/components/RequestList.jsx': file11,
   'src/components/StudentRequestProgress.jsx': studentProgress,
+  'src/components/DocumentTabs.jsx': documentTabs,
+  'src/components/ReviewLayout.jsx': reviewLayout,
   'src/components/Signature.jsx': file12,
   'src/components/StudentFields.jsx': file13,
   'src/components/TeamReview.jsx': file14,
