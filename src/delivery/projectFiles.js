@@ -1,3 +1,12 @@
+import enrollmentTest from '../tests/enrollment.test.js?raw';
+import demoCatalog from '../data/demo-catalog.js?raw';
+import enrollmentLogic from '../lib/enrollment.js?raw';
+import statusLogic from '../lib/status.js?raw';
+import studentHome from '../pages/StudentHome.jsx?raw';
+import enrollmentPage from '../pages/EnrollmentPage.jsx?raw';
+import medicalDatesTest from '../tests/medical-dates.test.js?raw';
+import medicalDates from '../services/medical-dates.js?raw';
+import medicalEvidence from '../services/medical-evidence.js?raw';
 import attendanceForm from '../services/attendance-form.js?raw';
 import seed from '../../supabase/seed.sql?raw';
 import file1 from '../../.gitignore?raw';
@@ -63,25 +72,34 @@ export const files = {
   'src/components/TeamReview.jsx': file14,
   'src/components/UI.jsx': file15,
   'src/data/demo.js': file16,
+  'src/data/demo-catalog.js': demoCatalog,
   'src/hooks/useAttendance.js': file17,
   'src/lib/domain.js': file18,
+  'src/lib/enrollment.js': enrollmentLogic,
+  'src/lib/status.js': statusLogic,
   'src/main.jsx': file19,
   'src/pages/AdminPage.jsx': file20,
   'src/pages/AuthPage.jsx': file21,
   'src/pages/CoursesPage.jsx': file22,
+  'src/pages/EnrollmentPage.jsx': enrollmentPage,
   'src/pages/GuidePage.jsx': file23,
   'src/pages/ProfessorPage.jsx': file24,
+  'src/pages/StudentHome.jsx': studentHome,
   'src/pages/ProfilePage.jsx': file25,
   'src/pages/RequestDetail.jsx': file26,
   'src/pages/RequestForm.jsx': file27,
   'src/services/api.js': file28,
   'src/services/attendance-form.js': attendanceForm,
   'src/services/files.js': file29,
+  'src/services/medical-dates.js': medicalDates,
+  'src/services/medical-evidence.js': medicalEvidence,
   'src/services/local.js': file30,
   'src/services/pdf-worker.js': file31,
   'src/services/pdf.js': file32,
   'src/styles/index.css': file33,
   'src/tests/domain.test.js': file34,
+  'src/tests/enrollment.test.js': enrollmentTest,
+  'src/tests/medical-dates.test.js': medicalDatesTest,
   'supabase/config.toml': file35,
   'supabase/functions/_shared/domain.js': file36,
   'supabase/functions/_shared/pdf.js': file37,

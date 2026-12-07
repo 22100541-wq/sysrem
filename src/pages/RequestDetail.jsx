@@ -31,16 +31,16 @@ function RequestProgress({request, status, rows, role, canEdit, canReviewTeam, c
   : request.withdrawn ? {label:'서명 절차 종료',tone:'waiting'}
   : teamReview.status==='반려' ? {label:'팀교수 반려',tone:'attention'}
   : teamReview.status==='보완 요청' ? {label:'팀교수 보완 요청',tone:'attention'}
-  : {label:'팀교수 서명 대기',tone:'active'};
+  : {label:'팀 교수 서명 대기',tone:'active'};
  const courseStatus=!teamApproved ? {label:stopped?'수업 전달 종료':'팀교수 서명 후 전달',tone:'waiting'}
   : request.withdrawn ? {label:'수업 확인 종료',tone:'waiting'}
   : status==='반려' ? {label:'수업 확인 반려',tone:'attention'}
   : revisionRequested ? {label:'수업 확인 보완 요청',tone:'attention'}
   : complete||scopedComplete ? {label:scoped?'담당 수업 확인 완료':'수업별 확인 완료',tone:'done'}
-  : {label:count?'남은 수업 확인 대기':'강의 담당 교수 확인 대기',tone:'active'};
+  : {label:count?'남은 수업 확인 대기':'담당 교수 확인 대기',tone:'active'};
  const current=request.withdrawn ? {label:'신청 취소',tone:'waiting'}
-  : revisionRequested ? {label:'학생 재제출 대기',tone:'attention'}
-  : complete ? {label:'최종 확인 완료',tone:'done'}
+  : revisionRequested ? {label:'보완 필요',tone:'attention'}
+  : complete ? {label:'확인 완료',tone:'done'}
   : teamApproved ? courseStatus : teamStatus;
  const steps=[
   {title:'신청 제출',label:'신청서 접수 완료',tone:'done'},

@@ -1,14 +1,31 @@
 import {initial,demoCourses} from '../data/demo.js';
 import {SETTINGS,uid,now,validateEnrollment,validateProfile,safeProfile,validateCourse,courseKey,validateRequest,buildRequest,state,editable,visible} from '../lib/domain.js';
 import {fileStore} from './files.js';
+import {approvedCourseIds,enrollmentStatus,isAvailableCourse} from '../lib/enrollment.js';
 import {prepareDocument,signDocument,digest} from './pdf.js';
 export const KEY='handong-attendance-local-v4';
 export function load(){
  const raw=localStorage.getItem(KEY),d=raw?JSON.parse(raw):initial(),seed=initial();
- for(const k of ['students','professors','courses','requests','mails','logs','rc','majors','registrations','profileChanges'])d[k]=d[k]||seed[k];
+ for(const k of ['students','professors','courses','enrollments','requests','mails','logs','rc','majors','registrations','profileChanges'])d[k]=d[k]||seed[k];
  d.settings={...SETTINGS,...d.settings,templateVersion:SETTINGS.templateVersion,allowAutoPdf:false};d.archives=d.archives||{};
  d.students=d.students.map(s=>({...s,department:s.department||s.majorDepartment||'',enrolledSemesters:s.enrolledSemesters||'',firstMajorId:s.firstMajorId||'undecided',secondMajorId:s.secondMajorId||'none',profileCompleted:s.profileCompleted??Boolean(s.studentNumber),accountStatus:s.accountStatus||'활성'}));
  d.professors=d.professors.map(p=>({...p,accountStatus:p.accountStatus||'활성'}));
+ if((d.version||0)<9){
+  const primary=seed.students[0];
+  d.students=d.students.map(student=>student.id===primary.id
+   ? {...student,department:primary.department,majorDepartment:primary.majorDepartment}
+   : student);
+  const existingIds=new Set(d.students.map(student=>student.id));
+  d.students.push(...seed.students.filter(student=>!existingIds.has(student.id)));
+  d.version=9;
+  localStorage.setItem(KEY,JSON.stringify(d));
+ }
+ if(d.version<10){
+  const ids=new Set(d.professors.map(professor=>professor.id));
+  d.professors.push(...seed.professors.filter(professor=>!ids.has(professor.id)));
+  d.version=10;
+  localStorage.setItem(KEY,JSON.stringify(d));
+ }
  return d;
 }
 export function courses(d){
@@ -17,6 +34,9 @@ export function courses(d){
 function notify(d,r,target,kind){
  if(d.mails.some(m=>m.requestId===r?.id&&m.revision===r?.revision&&m.target===target&&m.kind===kind))return;
  d.mails.unshift({id:uid(),at:now(),requestId:r?.id,revision:r?.revision||0,target,kind,status:'내부 알림 · 이메일 미발송'});
+}
+function notifyEnrollment(d,target,kind){
+ d.mails.unshift({id:uid(),target,kind,page:'enrollments',at:now(),status:'내부 알림 · 이메일 미발송'});
 }
 export async function action(name,a,actor){
  const d=load(),admin=actor.role==='admin',r=d.requests.find(v=>v.id===a.id);
@@ -57,9 +77,37 @@ export async function action(name,a,actor){
   notify(d,null,reg.professorId,'강의 요청 '+reg.status);
  }else if(name==='accountDecision'){
   requireRole('admin');const p=d.professors.find(v=>v.id===a.id);if(!p)throw Error('교수 계정이 없습니다.');p.accountStatus=a.approve?'활성':'반려';
+ }else if(name==='requestEnrollment'){
+  if(actor.role!=='student'||!actor.roles?.includes('student')||!d.students.some(student=>student.id===actor.id))throw Error('학생 계정으로 수강 등록을 요청하세요.');
+  const available=courses(d);
+  const course=available.find(item=>item.id===a.courseId);
+  if(!isAvailableCourse(course)||!d.professors.some(p=>p.id===course.professorId&&p.roles.includes('professor')&&p.accountStatus==='활성'))throw Error('담당 교수가 있는 개설 수업을 선택하세요.');
+  const duplicates=d.enrollments.some(entry=>{
+   if(entry.studentId!==actor.id||entry.status===enrollmentStatus.rejected)return false;
+   const other=available.find(item=>item.id===entry.courseId);
+   return isAvailableCourse(other)&&other.professorId===entry.professorId
+    &&other.code===course.code&&other.year===course.year&&other.semester===course.semester;
+  });
+  if(duplicates)throw Error('이 학기 같은 과목의 다른 분반을 포함해 이미 요청하거나 등록했습니다.');
+  d.enrollments.unshift({id:uid(),studentId:actor.id,professorId:course.professorId,courseId:course.id,courseName:course.name,section:course.section,status:enrollmentStatus.pending,at:now()});
+  notifyEnrollment(d,course.professorId,actor.name+' · '+course.name+' 수강 등록 요청');
+ }else if(name==='decideEnrollment'){
+  if(actor.role!=='professor'||!actor.roles?.includes('professor'))throw Error('강의 담당 교수 계정이 필요합니다.');
+  if(typeof a.approve!=='boolean')throw Error('수강 등록 처리 결과를 확인하세요.');
+  const entry=d.enrollments.find(item=>item.id===a.id&&item.professorId===actor.id&&item.status===enrollmentStatus.pending);
+  if(!entry)throw Error('이 교수님이 처리할 수 있는 대기 요청이 아닙니다.');
+  const course=courses(d).find(item=>item.id===entry.courseId);
+  if(!isAvailableCourse(course)||course.professorId!==actor.id)throw Error('담당 교수가 변경되었거나 수업이 마감됐습니다.');
+  entry.status=a.approve?enrollmentStatus.approved:enrollmentStatus.rejected;
+  entry.decidedAt=now();
+  notifyEnrollment(d,entry.studentId,course.name+' 수강 등록 '+entry.status);
  }else if(name==='submit'){
   requireRole('student');if(r&&(r.studentId!==actor.id||!editable(r)||r.revision!==a.revision||r.teamReview.professorId!==a.teamId))throw Error('현재 수정할 수 없는 신청입니다.');
   const s=d.students.find(v=>v.id===actor.id),catalog={...d,courses:courses(d)};validateRequest(a,s,catalog);
+  const approved=approvedCourseIds(d.enrollments,actor.id,catalog.courses);
+  const previous=new Set((r?.reviews||[]).map(review=>review.courseId));
+  if(a.classes.some(row=>catalog.courses.some(course=>course.id===row.courseId&&course.requiresEnrollment)
+   &&!approved.has(row.courseId)&&!previous.has(row.courseId)))throw Error('담당 교수님이 수락한 수업만 신청할 수 있습니다.');
   const next=buildRequest(a,s,catalog,r),manual=await fileStore('get',a.manual.key);if(!manual)throw Error('원문 파일이 없습니다.');
   const p=await prepareDocument(next,await manual.arrayBuffer()),key=`${s.id}/original/${next.id}-v${next.revision}-${uid()}.pdf`;
   await fileStore('put',key,new Blob([p.bytes],{type:'application/pdf'}));
